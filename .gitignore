@@ -1,41 +1,22 @@
 .env
+.env.*
+.en
+.envxxx
 __pycache__/
 *.pyc
 venv/
-youtube_token.json
+.venv/
 
-# Private configuration and credentials
-.env*
-.en
 youtube_token.json
-
-# Personal chat memory and databases
 *.db
 *.sqlite
 *.sqlite3
-
-# Backups and local environment
-*backup*
-venv/
-.venv/
-__pycache__/
-*.pyc
-
-# Sensitive local files
-youtube_debug.log
 *.log
-.env*
-.en
-youtube_token.json
-*.db
 
-# Old backup files
+*backup*
 *.before_*
 *.oauth-backup
 *.youtube_backup
-app_backup*
-index_backup*
 backups/
 
-# Local generated logs
-*.log
+static/generated/
