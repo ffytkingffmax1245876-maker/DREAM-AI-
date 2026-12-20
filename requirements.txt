@@ -1,0 +1,8 @@
+Flask
+python-dotenv
+requests
+Pillow
+google-api-python-client
+google-auth
+google-auth-oauthlib
+gunicorn

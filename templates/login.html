@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DREAM AI - Private Login</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;
+background:#050914;color:#eafaff;font-family:Arial,sans-serif}
+.card{width:min(90%,380px);padding:28px;background:#0b1426;
+border:1px solid #00d9ff;border-radius:18px}
+h1{text-align:center;color:#00d9ff;letter-spacing:5px}
+p{text-align:center;color:#9bb8ca}
+input,button{width:100%;padding:14px;margin-top:14px;
+border-radius:10px;font-size:16px}
+input{background:#101d31;color:white;border:1px solid #00a9d0}
+button{background:#00bfe9;color:#00121b;border:0;font-weight:bold}
+.error{color:#ff8585}
+</style>
+</head>
+<body>
+<div class="card">
+<h1>DREAM</h1>
+<p>Private AI Assistant Login</p>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+<form method="POST" action="/login">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<input type="password" name="password"
+placeholder="Enter access password" required autofocus>
+<button type="submit">UNLOCK DREAM AI</button>
+</form>
+</div>
+</body>
+</html>

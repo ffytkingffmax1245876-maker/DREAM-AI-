@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DREAM AI</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#050914;color:#eafaff;
+ font-family:Arial,sans-serif;min-height:100vh
+}
+header{
+ padding:16px;text-align:center;background:#0b1426;
+ border-bottom:1px solid #00d9ff
+}
+h1{color:#00d9ff;letter-spacing:5px;margin:5px}
+main{max-width:800px;margin:auto;padding:15px}
+.orb{
+ width:100px;height:100px;border-radius:50%;
+ margin:20px auto;
+ background:radial-gradient(circle,#00d9ff,#174b9d,#080d19);
+ box-shadow:0 0 35px #00bfff
+}
+.status{text-align:center;color:#00e6a0}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:15px 0}
+button{
+ padding:12px;background:#00bfe9;color:#00121b;
+ border:0;border-radius:10px;font-weight:bold;cursor:pointer
+}
+#history{
+ display:none;background:#0b1426;padding:12px;
+ border:1px solid #193a56;border-radius:12px;margin-bottom:15px
+}
+.chatitem{
+ padding:12px;margin:7px 0;background:#14243b;
+ border-radius:9px;cursor:pointer;overflow-wrap:anywhere
+}
+.chatitem small{display:block;color:#8baabd;margin-top:5px}
+#chat{
+ height:350px;overflow:auto;padding:15px;
+ background:#0b1426;border:1px solid #193a56;
+ border-radius:15px;margin-top:15px
+}
+.msg{
+ padding:12px;margin:10px 0;border-radius:12px;
+ background:#14243b;overflow-wrap:anywhere;white-space:pre-wrap
+}
+.user{border-left:3px solid #00d9ff}
+.bot{border-left:3px solid #00e6a0}
+.controls{display:flex;gap:8px;margin-top:15px}
+input{
+ flex:1;min-width:0;padding:14px;
+ background:#101d31;color:white;
+ border:1px solid #00a9d0;border-radius:12px
+}
+footer{text-align:center;color:#66839b;padding:20px}
+</style>
+</head>
+<body>
+<header>
+<h1>DREAM</h1>
+<p>Your Personal AI Assistant</p>
+</header>
+<main>
+<div class="orb"></div>
+<p class="status">● DREAM SYSTEM READY</p>
+
+<div class="toolbar">
+<button onclick="newChat()">＋ NEW CHAT</button>
+<button onclick="toggleHistory()">HISTORY</button>
+<button onclick="toggleMemoryManager()">🧠 MEMORY</button>
+
+</div>
+
+<div id="history">
+<h3>Saved Conversations</h3>
+<div id="historyList">Loading...</div>
+</div>
+
+<div id="chat">
+<div class="msg bot">
+Namaste Manab! Main DREAM hoon. Aapka personal AI assistant.
+</div>
+</div>
+
+<div class="controls">
+
+<div style="margin-top:12px;padding:12px;background:#111c30;border:1px solid #00eaff;border-radius:12px;">
+  <h3 style="color:#00eaff;margin-top:0;">📷 DREAM VISION AI</h3>
+
+  <input id="visionInput" type="file" accept="image/png,image/jpeg,image/webp"
+    onchange="previewVisionImage()">
+
+  <div id="visionPreview" style="margin-top:10px;"></div>
+
+  <input id="visionPrompt" placeholder="Ask DREAM about this image..."
+    value="Describe this image."
+    style="width:100%;padding:10px;margin-top:10px;box-sizing:border-box;">
+
+  <button onclick="analyzeVisionImage()" style="margin-top:10px;">
+    🔍 ANALYZE IMAGE
+  </button>
+
+  <div id="visionResult" style="white-space:pre-wrap;color:white;margin-top:12px;"></div>
+</div>
+
+<input id="message" placeholder="Ask DREAM anything..."
+onkeydown="if(event.key==='Enter')sendMessage()">
+<button onclick="sendMessage()">SEND</button>
+</div>
+
+
+<!-- DREAM PERSONALITY SELECTOR -->
+<div id="dreamPersonalityPanel" style="margin:14px 0;padding:12px;background:#111c30;border:1px solid #00eaff;border-radius:12px;">
+ <div style="color:#00eaff;text-align:center;margin-bottom:10px;font-weight:bold;">✨ DREAM PERSONALITY 3.0</div>
+ <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;">
+  <button type="button" data-dream-mode="cute" onclick="setDreamPersonality('cute')">🌸 Cute</button>
+  <button type="button" data-dream-mode="caring" onclick="setDreamPersonality('caring')">💗 Caring</button>
+  <button type="button" data-dream-mode="funny" onclick="setDreamPersonality('funny')">😂 Funny</button>
+  <button type="button" data-dream-mode="motivational" onclick="setDreamPersonality('motivational')">🚀 Motivational</button>
+  <button type="button" data-dream-mode="sweet" onclick="setDreamPersonality('sweet')">💞 Sweet Companion</button>
+ </div>
+ <div id="dreamPersonalityStatus" style="color:#00eaff;text-align:center;font-size:12px;margin-top:9px;">Selected: 🌸 Cute Mode</div>
+</div>
+
+<div class="controls" style="justify-content:center;gap:10px;flex-wrap:wrap;">
+<button onclick="toggleDreamVoice()" id="voiceToggle">🔊 VOICE ON</button>
+<select id="dreamLanguage" style="padding:10px;border-radius:10px;background:#111c30;color:#00eaff;border:1px solid #00eaff;">
+<option value="hi-IN">🇮🇳 Hindi</option>
+<option value="en-IN">🇬🇧 English</option>
+<option value="as-IN">অসমীয়া Assamese</option>
+</select>
+<button onclick="startDreamMic()">🎙️ SPEAK</button>
+<button onclick="stopDreamVoice()">⏹️ STOP</button>
+</div>
+</main>
+<footer>DREAM AI · Futuristic Intelligence</footer>
+
+
+<div id="memoryPanel" style="display:none;margin-top:15px;padding:15px;background:#111c30;border:1px solid #00eaff;border-radius:12px;">
+  <h3 style="color:#00eaff">🧠 DREAM MEMORY MANAGER</h3>
+  <input id="memoryCategory" placeholder="Category (preference, instruction...)"
+    style="width:100%;padding:10px;margin:6px 0;background:#080d19;color:white;border:1px solid #00eaff;border-radius:8px;box-sizing:border-box;">
+  <textarea id="memoryContent" placeholder="Write something DREAM should remember..."
+    style="width:100%;padding:10px;margin:6px 0;background:#080d19;color:white;border:1px solid #00eaff;border-radius:8px;box-sizing:border-box;"></textarea>
+  <button onclick="saveDreamMemory()">＋ SAVE MEMORY</button>
+  <div id="memoryList" style="margin-top:12px;color:white;"></div>
+</div>
+
+<script>
+
+
+// ===== DREAM VISION AI =====
+function previewVisionImage(){
+  const file = document.getElementById('visionInput').files[0];
+  const preview = document.getElementById('visionPreview');
+  preview.replaceChildren();
+
+  if(!file) return;
+
+  if(!['image/jpeg','image/png','image/webp'].includes(file.type)){
+    alert('Please select a JPG, PNG or WEBP image.');
+    document.getElementById('visionInput').value = '';
+    return;
+  }
+
+  if(file.size > 8 * 1024 * 1024){
+    alert('Image must be smaller than 8 MB.');
+    document.getElementById('visionInput').value = '';
+    return;
+  }
+
+  const img = document.createElement('img');
+  img.src = URL.createObjectURL(file);
+  img.style.cssText = 'max-width:100%;max-height:250px;border-radius:10px;';
+  preview.appendChild(img);
+}
+
+async function analyzeVisionImage(){
+  const file = document.getElementById('visionInput').files[0];
+  const prompt = document.getElementById('visionPrompt').value.trim();
+  const result = document.getElementById('visionResult');
+
+  if(!file){
+    alert('Please select an image first.');
+    return;
+  }
+
+  result.textContent = 'DREAM is analyzing your image...';
+
+  const form = new FormData();
+  form.append('image', file);
+  form.append('prompt', prompt || 'Describe this image.');
+
+  try{
+    const response = await fetch('/analyze-image', {
+      method:'POST',
+      body:form
+    });
+
+    const data = await response.json();
+
+    if(!response.ok){
+      result.textContent = data.error || 'Image analysis failed.';
+      return;
+    }
+
+    result.textContent = 'DREAM: ' + data.reply;
+  }catch(error){
+    result.textContent = 'Could not connect to DREAM.';
+  }
+}
+
+
+let currentChatId=null;
+
+let dreamPersonalityMode = 'cute';
+
+function setDreamPersonality(mode){
+ const allowed = ['cute','caring','funny','motivational','sweet'];
+ if(!allowed.includes(mode)) return;
+
+ dreamPersonalityMode = mode;
+
+ const labels = {
+  cute:'🌸 Cute Mode',
+  caring:'💗 Caring Mode',
+  funny:'😂 Funny Mode',
+  motivational:'🚀 Motivational Mode',
+  sweet:'💞 Sweet Companion Mode'
+ };
+
+ document.querySelectorAll('[data-dream-mode]').forEach(button=>{
+  const selected = button.dataset.dreamMode === mode;
+  button.style.border = selected ? '2px solid #00eaff' : '1px solid #456';
+  button.style.background = selected ? '#063b4a' : '#111c30';
+  button.style.color = selected ? '#00eaff' : 'white';
+ });
+
+ document.getElementById('dreamPersonalityStatus').textContent = 'Selected: ' + labels[mode];
+}
+
+
+
+function addMessage(role,text){
+ const chat=document.getElementById('chat');
+ const div=document.createElement('div');
+ div.className='msg '+(role==='user'?'user':'bot');
+ div.textContent=text;
+ chat.appendChild(div);
+ chat.scrollTop=chat.scrollHeight;
+}
+
+async function newChat(){
+ try{
+  const r=await fetch('/conversations',{method:'POST'});
+  const data=await r.json();
+  currentChatId=data.id;
+  document.getElementById('chat').innerHTML='';
+  addMessage('model','Namaste Manab! Main DREAM hoon. Nayi conversation shuru karein?');
+  document.getElementById('history').style.display='none';
+ }catch(e){
+  alert('Could not create new chat.');
+ }
+}
+
+async function toggleHistory(){
+ const panel=document.getElementById('history');
+ panel.style.display=panel.style.display==='block'?'none':'block';
+ if(panel.style.display==='block')await loadConversations();
+}
+
+async function loadConversations(){
+ const list=document.getElementById('historyList');
+ list.textContent='Loading...';
+
+ try{
+  const r=await fetch('/conversations');
+  const data=await r.json();
+  if(!r.ok)throw new Error('History loading failed');
+
+  list.innerHTML='';
+
+  if(!data.conversations.length){
+   list.textContent='No saved conversations yet.';
+   return;
+  }
+
+  data.conversations.forEach(item=>{
+   const div=document.createElement('div');
+   div.className='chatitem';
+
+   const title=document.createElement('strong');
+   title.textContent=item.title;
+
+   const small=document.createElement('small');
+   small.textContent=item.message_count+' messages · '+item.created_at;
+
+   const actions=document.createElement('div');
+   actions.style.cssText='display:flex;gap:8px;margin-top:10px;';
+
+   const rename=document.createElement('button');
+   rename.textContent='✏️ Rename';
+   rename.onclick=async(e)=>{
+    e.stopPropagation();
+    const name=prompt('Enter new conversation name:',item.title);
+    if(name===null)return;
+    if(!name.trim()){
+     alert('Name cannot be empty.');
+     return;
+    }
+
+    try{
+     const response=await fetch('/conversations/'+item.id,{
+      method:'PATCH',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({title:name.trim()})
+     });
+     const result=await response.json();
+     if(!response.ok)throw new Error(result.error||'Rename failed');
+     await loadConversations();
+    }catch(error){
+     alert(error.message);
+    }
+   };
+
+   const del=document.createElement('button');
+   del.textContent='🗑️ Delete';
+   del.onclick=async(e)=>{
+    e.stopPropagation();
+    if(!confirm('Delete "'+item.title+'"? This conversation and its messages will be permanently deleted.'))return;
+
+    try{
+     const response=await fetch('/conversations/'+item.id,{
+      method:'DELETE'
+     });
+     const result=await response.json();
+     if(!response.ok)throw new Error(result.error||'Delete failed');
+
+     if(Number(currentChatId)===Number(item.id)){
+      currentChatId=null;
+      document.getElementById('chat').innerHTML='';
+     }
+
+     await loadConversations();
+    }catch(error){
+     alert(error.message);
+    }
+   };
+
+   actions.append(rename,del);
+   div.append(title,small,actions);
+   div.onclick=()=>openChat(item.id);
+   list.appendChild(div);
+  });
+ }catch(e){
+  list.textContent='Could not load history.';
+ }
+}
+async function openChat(id){
+ try{
+  const r=await fetch('/history?conversation_id='+encodeURIComponent(id));
+  const data=await r.json();
+  if(!r.ok)throw new Error(data.error||'History error');
+
+  currentChatId=id;
+  const chat=document.getElementById('chat');
+  chat.innerHTML='';
+
+  data.messages.forEach(item=>{
+   addMessage(item.role,item.message);
+  });
+
+  document.getElementById('history').style.display='none';
+ }catch(e){
+  alert('Could not open conversation.');
+ }
+}
+
+async function sendMessage(){
+ const input=document.getElementById('message');
+ const message=input.value.trim();
+ if(!message)return;
+
+ if(!currentChatId){
+  const r=await fetch('/conversations',{method:'POST'});
+  const data=await r.json();
+  currentChatId=data.id;
+ }
+
+ input.value='';
+ addMessage('user',message);
+
+ try{
+  const r=await fetch('/chat',{
+   method:'POST',
+   headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({
+    message:message,
+    conversation_id:currentChatId,
+    personality_mode:dreamPersonalityMode
+   })
+  });
+
+  const data=await r.json();
+
+  if(data.reply){
+   addMessage('model',data.reply);
+   speakDream(data.reply);
+   currentChatId=data.conversation_id;
+  }else{
+   addMessage('model',data.error||'DREAM error');
+  }
+ }catch(e){
+  addMessage('model','Connection error.');
+ }
+}
+
+
+// ===== DREAM VOICE ASSISTANT =====
+let dreamVoiceEnabled = true;
+let dreamRecognition = null;
+
+function speakDream(text){
+ if(!dreamVoiceEnabled || !('speechSynthesis' in window)) return;
+
+ window.speechSynthesis.cancel();
+
+ const speech = new SpeechSynthesisUtterance(text);
+ const voices = window.speechSynthesis.getVoices();
+
+ const preferred = voices.find(v =>
+  /female|zira|samantha|google.*hindi|heera/i.test(v.name)
+ );
+
+ if(preferred) speech.voice = preferred;
+
+ speech.lang = preferred ? preferred.lang : 'hi-IN';
+ speech.rate = 0.95;
+ speech.pitch = 1.1;
+
+ window.speechSynthesis.speak(speech);
+}
+
+function toggleDreamVoice(){
+ dreamVoiceEnabled = !dreamVoiceEnabled;
+
+ document.getElementById('voiceToggle').textContent =
+  dreamVoiceEnabled ? '🔊 VOICE ON' : '🔇 VOICE OFF';
+
+ if(!dreamVoiceEnabled) window.speechSynthesis.cancel();
+}
+
+function stopDreamVoice(){
+ if('speechSynthesis' in window) window.speechSynthesis.cancel();
+}
+
+function startDreamMic(){
+ const SpeechRecognition =
+  window.SpeechRecognition || window.webkitSpeechRecognition;
+
+ if(!SpeechRecognition){
+  alert('Speech recognition is not supported in this browser. Try Chrome.');
+  return;
+ }
+
+ dreamRecognition = new SpeechRecognition();
+ dreamRecognition.lang = document.getElementById('dreamLanguage').value;
+ dreamRecognition.continuous = false;
+ dreamRecognition.interimResults = false;
+
+ dreamRecognition.onresult = function(event){
+  document.getElementById('message').value =
+   event.results[0][0].transcript;
+  sendMessage();
+ };
+
+ dreamRecognition.onerror = function(event){
+  alert('Microphone error: ' + event.error);
+ };
+
+ dreamRecognition.start();
+}
+
+
+// ===== DREAM MEMORY MANAGER =====
+async function toggleMemoryManager(){
+  const panel = document.getElementById('memoryPanel');
+  panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+  if(panel.style.display === 'block') await loadDreamMemories();
+}
+
+async function loadDreamMemories(){
+  const list = document.getElementById('memoryList');
+  list.textContent = 'Loading memories...';
+  try {
+    const response = await fetch('/memories');
+    const data = await response.json();
+    list.innerHTML = '';
+
+    if(!data.memories || data.memories.length === 0){
+      list.textContent = 'No saved memories yet.';
+      return;
+    }
+
+    data.memories.forEach(memory => {
+      const item = document.createElement('div');
+      item.style.cssText = 'padding:10px;margin:8px 0;border:1px solid #29445b;border-radius:8px;';
+      const content = document.createElement('div');
+      content.textContent = '[' + memory.category + '] ' + memory.content;
+      const del = document.createElement('button');
+      del.textContent = '🗑️ DELETE';
+      del.onclick = () => deleteDreamMemory(memory.id);
+      item.append(content, del);
+      list.appendChild(item);
+    });
+  } catch(error) {
+    list.textContent = 'Could not load memories.';
+  }
+}
+
+async function saveDreamMemory(){
+  const content = document.getElementById('memoryContent').value.trim();
+  const category = document.getElementById('memoryCategory').value.trim() || 'general';
+
+  if(!content){
+    alert('Please enter a memory first.');
+    return;
+  }
+
+  const response = await fetch('/memories', {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({content, category})
+  });
+
+  if(response.ok){
+    document.getElementById('memoryContent').value = '';
+    await loadDreamMemories();
+  } else {
+    alert('Could not save memory.');
+  }
+}
+
+async function deleteDreamMemory(id){
+  if(!confirm('Delete this saved memory?')) return;
+
+  const response = await fetch('/memories/' + id, {method:'DELETE'});
+  if(response.ok) await loadDreamMemories();
+  else alert('Could not delete memory.');
+}
+
+</script>
+
+<div style="background:#111c30;border:1px solid #087f9f;
+border-radius:14px;padding:14px;margin:14px 0;">
+  <h3 style="color:#40dfff;">🎨 DREAM IMAGE GENERATOR</h3>
+  <p>Describe the image you want DREAM to create.</p>
+  <label for="generationStyle">🎨 Choose Image Style</label>
+  <select id="generationStyle"
+    style="width:100%;padding:12px;margin:10px 0;
+    background:#080d19;color:white;border:1px solid #087f9f;
+    border-radius:8px;">
+    <option value="realistic">📸 Realistic</option>
+    <option value="3D render">🤖 3D Render</option>
+    <option value="anime art">🌸 Anime</option>
+    <option value="cinematic movie scene">🎬 Cinematic</option>
+    <option value="fantasy digital art">✨ Fantasy</option>
+    <option value="cyberpunk neon art">🌃 Cyberpunk</option>
+    <option value="watercolor painting">🎨 Watercolor</option>
+    <option value="custom">✏️ Custom</option>
+  </select>
+
+  <textarea id="generationPrompt" maxlength="1000"
+    placeholder="Ek futuristic blue AI robot banao..."
+    style="width:100%;min-height:85px;background:#080d19;
+    color:white;border:1px solid #087f9f;border-radius:8px;
+    padding:10px;box-sizing:border-box;"></textarea>
+  <button id="generateButton" onclick="generateDreamImage()"
+    style="margin-top:10px;padding:12px;background:#087f9f;
+    color:white;border:0;border-radius:8px;width:100%;">
+    🎨 GENERATE IMAGE
+  </button>
+  <p id="generationStatus"></p>
+  <div id="generatedImage"></div>
+</div>
+\n
+<script>
+async function generateDreamImage(){
+  const rawPrompt = document.getElementById('generationPrompt').value.trim();
+  const style = document.getElementById('generationStyle').value;
+  const prompt = style === 'custom'
+    ? rawPrompt
+    : rawPrompt + ', ' + style + ', high quality, detailed composition';
+  const status = document.getElementById('generationStatus');
+  const output = document.getElementById('generatedImage');
+  const button = document.getElementById('generateButton');
+
+  if(!rawPrompt){
+    status.textContent = 'Please enter an image description.';
+    return;
+  }
+
+  button.disabled = true;
+  status.textContent = 'DREAM is creating your image...';
+  output.innerHTML = '';
+
+  try {
+    const response = await fetch('/generate-image-free', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({prompt})
+    });
+
+    const data = await response.json();
+
+    if(!response.ok) {
+      if(response.status === 502 || response.status === 429) {
+        throw new Error(
+          '🎨 DREAM Image Generator अभी Free Tier quota की वजह से उपलब्ध नहीं है। Chat, Vision, Memory और Voice सामान्य रूप से चलते रहेंगे।'
+        );
+      }
+      throw new Error(data.error || 'Image generation failed.');
+    }
+
+    const img = document.createElement('img');
+    img.src = data.image_url;
+    img.alt = 'Image generated by DREAM';
+    img.style.width = '100%';
+    img.style.borderRadius = '12px';
+    img.style.marginTop = '12px';
+    output.appendChild(img);
+
+    const controls = document.createElement('div');
+    controls.style.cssText =
+      'display:flex;gap:10px;margin-top:12px;flex-wrap:wrap;';
+
+    const download = document.createElement('a');
+    download.href = data.image_url;
+    download.download = 'DREAM-AI-Image.png';
+    download.textContent = '⬇️ DOWNLOAD IMAGE';
+    download.style.cssText =
+      'flex:1;text-align:center;padding:13px;background:#087f9f;' +
+      'color:white;border-radius:8px;text-decoration:none;';
+
+    const again = document.createElement('button');
+    again.type = 'button';
+    again.textContent = '🔄 GENERATE AGAIN';
+    again.style.cssText =
+      'flex:1;padding:13px;background:#087f9f;color:white;' +
+      'border:0;border-radius:8px;';
+
+    again.addEventListener('click', generateDreamImage);
+
+    controls.appendChild(download);
+    controls.appendChild(again);
+    output.appendChild(controls);
+
+    status.textContent = 'Image generated successfully!';
+  } catch(error) {
+    status.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+}
+</script>
+\n
+
+<style>
+#dreamImageHistory {
+  background:linear-gradient(145deg,#111c30,#080d19);
+  border:1px solid #087f9f;
+  border-radius:18px;
+  padding:16px;
+  margin:18px 0;
+  box-shadow:0 0 18px rgba(0,220,255,.12);
+}
+#dreamImageHistory h3 {
+  color:#40dfff;
+  text-shadow:0 0 10px #087f9f;
+}
+#dreamHistoryGallery {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+  gap:16px;
+  margin-top:18px;
+}
+.dream-history-card {
+  background:#080d19;
+  border:1px solid #16445b;
+  border-radius:14px;
+  padding:10px;
+  overflow:hidden;
+}
+.dream-history-card img {
+  width:100%;
+  aspect-ratio:1/1;
+  object-fit:contain;
+  background:#050914;
+  border-radius:10px;
+  display:block;
+  cursor:zoom-in;
+}
+.dream-history-card p {
+  color:#e2faff;
+  font-size:13px;
+  overflow-wrap:anywhere;
+}
+.dream-history-card small {
+  color:#91a9ba;
+}
+.dream-history-card a,
+.dream-history-card button {
+  display:block;
+  width:100%;
+  box-sizing:border-box;
+  text-align:center;
+  padding:10px;
+  margin-top:9px;
+  border:0;
+  border-radius:8px;
+  text-decoration:none;
+  font-weight:bold;
+}
+.dream-history-card a {
+  background:#087f9f;
+  color:white;
+}
+.dream-history-card button {
+  background:#8c263d;
+  color:white;
+}
+#dreamGalleryPreview {
+  display:none;
+  position:fixed;
+  inset:0;
+  z-index:9999;
+  background:rgba(0,0,0,.94);
+  align-items:center;
+  justify-content:center;
+  padding:16px;
+}
+#dreamGalleryPreview img {
+  max-width:100%;
+  max-height:82vh;
+  object-fit:contain;
+  border-radius:12px;
+}
+#dreamGalleryPreview button {
+  position:absolute;
+  top:18px;
+  right:18px;
+  padding:10px 16px;
+  background:#087f9f;
+  color:white;
+  border:0;
+  border-radius:8px;
+}
+</style>
+
+<section id="dreamImageHistory">
+  <h3>🖼️ DREAM IMAGE GALLERY</h3>
+
+  <button onclick="loadDreamImageHistory()"
+    style="padding:11px 16px;background:#087f9f;color:white;
+    border:0;border-radius:9px;font-weight:bold;">
+    🔄 REFRESH GALLERY
+  </button>
+
+  <div id="dreamHistoryStatus" style="color:#40dfff;margin-top:12px;">
+    Loading images...
+  </div>
+
+  <div id="dreamHistoryGallery"></div>
+</section>
+
+<div id="dreamGalleryPreview"
+  onclick="if(event.target===this) closeDreamPreview()">
+  <button onclick="closeDreamPreview()">✕ CLOSE</button>
+  <img id="dreamPreviewImage" alt="DREAM image preview">
+</div>
+
+<script>
+function openDreamPreview(url) {
+  document.getElementById('dreamPreviewImage').src = url;
+  document.getElementById('dreamGalleryPreview').style.display = 'flex';
+}
+
+function closeDreamPreview() {
+  document.getElementById('dreamGalleryPreview').style.display = 'none';
+  document.getElementById('dreamPreviewImage').src = '';
+}
+
+async function loadDreamImageHistory() {
+  const status = document.getElementById('dreamHistoryStatus');
+  const gallery = document.getElementById('dreamHistoryGallery');
+
+  status.textContent = 'Loading image gallery...';
+  gallery.replaceChildren();
+
+  try {
+    const response = await fetch('/image-history');
+    if (!response.ok) throw new Error('Could not load history.');
+
+    const data = await response.json();
+    const images = data.images || [];
+
+    if (!images.length) {
+      status.textContent = 'No saved images yet. Generate your first image!';
+      return;
+    }
+
+    status.textContent = images.length + ' saved images';
+
+    images.forEach(item => {
+      const card = document.createElement('div');
+      card.className = 'dream-history-card';
+
+      const img = document.createElement('img');
+      img.src = item.image_url;
+      img.alt = 'DREAM generated image';
+      img.loading = 'lazy';
+      img.onclick = () => openDreamPreview(item.image_url);
+
+      const prompt = document.createElement('p');
+      prompt.textContent = item.prompt;
+
+      const date = document.createElement('small');
+      date.textContent = item.created_at || '';
+
+      const download = document.createElement('a');
+      download.href = item.image_url;
+      download.download = item.filename;
+      download.textContent = '⬇️ DOWNLOAD IMAGE';
+
+      const del = document.createElement('button');
+      del.textContent = '🗑️ DELETE IMAGE';
+
+      del.onclick = async () => {
+        if (!confirm('Are you sure you want to delete this image?')) return;
+
+        del.disabled = true;
+        try {
+          const result = await fetch(
+            '/image-history/' + encodeURIComponent(item.filename),
+            {method: 'DELETE'}
+          );
+
+          if (!result.ok) throw new Error('Delete failed.');
+
+          await loadDreamImageHistory();
+        } catch (error) {
+          alert(error.message);
+          del.disabled = false;
+        }
+      };
+
+      card.append(img, prompt, date, download, del);
+      gallery.appendChild(card);
+    });
+
+  } catch (error) {
+    status.textContent = error.message;
+  }
+}
+
+document.addEventListener('DOMContentLoaded', loadDreamImageHistory);
+</script>
+
+
+<!-- DREAM AI YOUTUBE PANEL -->
+<div id="dreamYoutubePanel"
+style="margin-top:18px;padding:15px;background:#111c30;
+border:1px solid #ff0033;border-radius:12px;">
+
+<h3 style="color:#ff4d67;margin-top:0;">▶ DREAM YOUTUBE</h3>
+
+<p id="youtubeStatus" style="color:#a9c5d8;">
+Checking YouTube connection...
+</p>
+
+<div style="display:flex;gap:8px;flex-wrap:wrap;">
+<button onclick="connectDreamYouTube()"
+style="background:#ff0033;color:white;">
+▶ CONNECT YOUTUBE
+</button>
+
+<button onclick="disconnectDreamYouTube()"
+style="background:#293d55;color:white;">
+DISCONNECT
+</button>
+</div>
+
+<p style="color:#819eb5;font-size:12px;">
+Connect your Google account securely to enable YouTube integration.
+</p>
+</div>
+
+<script>
+async function checkDreamYouTube() {
+  const status = document.getElementById('youtubeStatus');
+  try {
+    const response = await fetch('/youtube/status');
+    const data = await response.json();
+
+    status.textContent = data.connected
+      ? '● YouTube account connected'
+      : '● YouTube account not connected';
+
+    status.style.color = data.connected ? '#00e6a0' : '#ffb0b0';
+  } catch (error) {
+    status.textContent = 'Connection status unavailable.';
+  }
+}
+
+function connectDreamYouTube() {
+  window.location.href = '/youtube/connect';
+}
+
+async function disconnectDreamYouTube() {
+  if (!confirm('Disconnect YouTube from DREAM AI?')) return;
+
+  try {
+    const response = await fetch('/youtube/disconnect', {
+      method: 'POST'
+    });
+
+    if (!response.ok) throw new Error('Disconnect failed');
+
+    await checkDreamYouTube();
+  } catch (error) {
+    alert(error.message);
+  }
+}
+
+document.addEventListener('DOMContentLoaded', checkDreamYouTube);
+</script>
+<!-- END DREAM AI YOUTUBE PANEL -->
+
+</body>
+</html>
