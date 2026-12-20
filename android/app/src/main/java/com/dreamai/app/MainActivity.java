@@ -11,11 +11,19 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebResourceRequest;
 import android.webkit.PermissionRequest;
+import android.webkit.JavascriptInterface;
+import android.speech.tts.TextToSpeech;
+import java.util.Locale;
 
 public class MainActivity extends Activity {
 
     private WebView webView;
     private PermissionRequest pendingRequest;
+    private TextToSpeech textToSpeech;
+
+    private boolean ttsReady = false;
+    private String pendingText = "";
+    private String pendingLanguage = "hi-IN";
 
     private static final int MIC_REQUEST = 101;
 
@@ -26,12 +34,27 @@ public class MainActivity extends Activity {
         webView = new WebView(this);
         setContentView(webView);
 
+        textToSpeech = new TextToSpeech(this, status -> {
+            if (status == TextToSpeech.SUCCESS) {
+                ttsReady = true;
+                textToSpeech.setSpeechRate(0.95f);
+                textToSpeech.setPitch(1.05f);
+
+                if (!pendingText.isEmpty()) {
+                    speakNow(pendingText, pendingLanguage);
+                    pendingText = "";
+                }
+            }
+        });
+
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setDatabaseEnabled(true);
         settings.setLoadWithOverviewMode(true);
         settings.setUseWideViewPort(true);
+
+        webView.addJavascriptInterface(new DreamNativeTTS(), "DREAMNativeTTS");
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
@@ -90,6 +113,56 @@ public class MainActivity extends Activity {
         webView.loadUrl("https://dream-ai-difk.onrender.com");
     }
 
+    private class DreamNativeTTS {
+
+        @JavascriptInterface
+        public void speak(String text, String language) {
+            runOnUiThread(() -> {
+                if (text == null || text.trim().isEmpty()) return;
+
+                if (!ttsReady) {
+                    pendingText = text;
+                    pendingLanguage = language;
+                    return;
+                }
+
+                speakNow(text, language);
+            });
+        }
+
+        @JavascriptInterface
+        public void stop() {
+            runOnUiThread(() -> {
+                pendingText = "";
+                if (textToSpeech != null) {
+                    textToSpeech.stop();
+                }
+            });
+        }
+    }
+
+    private void speakNow(String text, String language) {
+        if (textToSpeech == null || !ttsReady) return;
+
+        Locale locale = Locale.forLanguageTag(
+            language == null ? "hi-IN" : language
+        );
+
+        int result = textToSpeech.setLanguage(locale);
+
+        if (result == TextToSpeech.LANG_MISSING_DATA
+                || result == TextToSpeech.LANG_NOT_SUPPORTED) {
+            textToSpeech.setLanguage(Locale.US);
+        }
+
+        textToSpeech.speak(
+            text,
+            TextToSpeech.QUEUE_FLUSH,
+            null,
+            "DREAM_REPLY"
+        );
+    }
+
     @Override
     public void onRequestPermissionsResult(
             int requestCode, String[] permissions, int[] grantResults) {
@@ -131,7 +204,13 @@ public class MainActivity extends Activity {
             pendingRequest = null;
         }
 
+        if (textToSpeech != null) {
+            textToSpeech.stop();
+            textToSpeech.shutdown();
+        }
+
         if (webView != null) {
+            webView.removeJavascriptInterface("DREAMNativeTTS");
             webView.destroy();
         }
 

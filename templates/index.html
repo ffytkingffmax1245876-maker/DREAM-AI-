@@ -423,22 +423,23 @@ let dreamVoiceEnabled = true;
 let dreamRecognition = null;
 
 function speakDream(text){
- if(!dreamVoiceEnabled || !('speechSynthesis' in window)) return;
+ if(!dreamVoiceEnabled) return;
+
+ const language = document.getElementById('dreamLanguage').value;
+
+ if(window.DREAMNativeTTS){
+  window.DREAMNativeTTS.speak(String(text), language);
+  return;
+ }
+
+ if(!('speechSynthesis' in window)) return;
 
  window.speechSynthesis.cancel();
 
  const speech = new SpeechSynthesisUtterance(text);
- const voices = window.speechSynthesis.getVoices();
-
- const preferred = voices.find(v =>
-  /female|zira|samantha|google.*hindi|heera/i.test(v.name)
- );
-
- if(preferred) speech.voice = preferred;
-
- speech.lang = preferred ? preferred.lang : 'hi-IN';
+ speech.lang = language;
  speech.rate = 0.95;
- speech.pitch = 1.1;
+ speech.pitch = 1.05;
 
  window.speechSynthesis.speak(speech);
 }
@@ -449,10 +450,14 @@ function toggleDreamVoice(){
  document.getElementById('voiceToggle').textContent =
   dreamVoiceEnabled ? '🔊 VOICE ON' : '🔇 VOICE OFF';
 
- if(!dreamVoiceEnabled) window.speechSynthesis.cancel();
+ if(!dreamVoiceEnabled){
+  if(window.DREAMNativeTTS) window.DREAMNativeTTS.stop();
+  if('speechSynthesis' in window) window.speechSynthesis.cancel();
+ }
 }
 
 function stopDreamVoice(){
+ if(window.DREAMNativeTTS) window.DREAMNativeTTS.stop();
  if('speechSynthesis' in window) window.speechSynthesis.cancel();
 }
 

@@ -20,3 +20,9 @@ youtube_token.json
 backups/
 
 static/generated/
+
+# Android / Gradle generated files
+.gradle/
+build/
+**/build/
+local.properties
