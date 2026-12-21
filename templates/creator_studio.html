@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DREAM Creator Studio</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:16px;background:#080d19;color:#fff;font-family:Arial,sans-serif}
+header,.card{background:#111c30;border:1px solid #263a55;border-radius:15px;padding:18px;margin-bottom:16px}
+header{border-bottom:2px solid #00d9ff}
+h1,h2,h3{color:#35dfff}
+a{color:#35dfff;text-decoration:none}
+textarea,select{width:100%;padding:12px;margin:9px 0;background:#080d19;color:white;border:1px solid #087f9f;border-radius:8px}
+textarea{min-height:90px;resize:vertical}
+button{padding:12px 16px;background:#087f9f;color:white;border:0;border-radius:9px;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.5;cursor:not-allowed}
+.primary{width:100%;margin-top:8px}
+.status{color:#35dfff;min-height:22px}
+.gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.item{background:#080d19;border:1px solid #263a55;border-radius:12px;padding:12px;overflow:hidden}
+.item img{width:100%;border-radius:9px;cursor:pointer}
+.item p{overflow-wrap:anywhere}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.actions a,.actions button{flex:1;text-align:center;padding:10px}
+.muted{color:#aab8ca;font-size:14px}
+.preview{display:none;position:fixed;inset:0;background:#000e;z-index:10;align-items:center;justify-content:center;padding:15px}
+.preview img{max-width:95%;max-height:80vh;border-radius:12px}
+.preview button{position:absolute;top:18px;right:18px}
+</style>
+</head>
+<body>
+
+<header>
+<h1>🎨 DREAM Creator Studio</h1>
+<p>Your AI Creative Workspace</p>
+<a href="/">← Back to DREAM AI</a>
+</header>
+
+<section class="card">
+<h2>🖼️ AI Image Creator</h2>
+<p class="muted">Describe your idea and create an image.</p>
+
+<label for="imageStyle">Image Style</label>
+<select id="imageStyle">
+<option value="realistic">Realistic</option>
+<option value="3D render">3D Render</option>
+<option value="anime art">Anime</option>
+<option value="cinematic movie scene">Cinematic</option>
+<option value="fantasy digital art">Fantasy</option>
+<option value="cyberpunk neon art">Cyberpunk</option>
+<option value="watercolor painting">Watercolor</option>
+<option value="custom">Custom</option>
+</select>
+
+<textarea id="imagePrompt" maxlength="500"
+placeholder="Describe the image you want DREAM to create..."></textarea>
+
+<button class="primary" id="imageButton" onclick="createImage()">
+🎨 GENERATE IMAGE
+</button>
+<p class="status" id="imageStatus"></p>
+<div id="imageResult"></div>
+</section>
+
+<section class="card">
+<h2>🎬 AI Video Creator</h2>
+<p>Prepare your idea for a future AI video generation connection.</p>
+<textarea id="videoPrompt" maxlength="1000"
+placeholder="Describe the video you want to create..."></textarea>
+<button class="primary" disabled>VIDEO GENERATION NOT CONNECTED</button>
+<p class="muted">A compatible video-generation provider is required before this feature can generate videos.</p>
+</section>
+
+<section class="card">
+<h2>🎵 AI Music Creator</h2>
+<p>Prepare your idea for a future AI music generation connection.</p>
+<textarea id="musicPrompt" maxlength="1000"
+placeholder="Describe an original music idea, mood or style..."></textarea>
+<button class="primary" disabled>MUSIC GENERATION NOT CONNECTED</button>
+<p class="muted">A compatible music-generation provider is required before this feature can generate audio.</p>
+</section>
+
+<section class="card">
+<h2>📁 Creator History</h2>
+<p class="muted">Your currently saved generated images.</p>
+<button onclick="loadHistory()">🔄 REFRESH HISTORY</button>
+<p class="status" id="historyStatus">Loading history...</p>
+<div class="gallery" id="historyGallery"></div>
+<p class="muted">Video and music history will be included when those generation services are connected.</p>
+</section>
+
+<div class="preview" id="preview" onclick="closePreview()">
+<button onclick="closePreview()">✕ CLOSE</button>
+<img id="previewImage" alt="Image preview">
+</div>
+
+<script>
+async function createImage(){
+  const promptBox=document.getElementById('imagePrompt');
+  const style=document.getElementById('imageStyle').value;
+  const status=document.getElementById('imageStatus');
+  const button=document.getElementById('imageButton');
+  const result=document.getElementById('imageResult');
+  const raw=promptBox.value.trim();
+
+  if(!raw){
+    status.textContent='Please enter an image description.';
+    return;
+  }
+
+  const prompt=style==='custom'
+    ? raw
+    : raw+', '+style+', high quality, detailed composition';
+
+  button.disabled=true;
+  status.textContent='DREAM is creating your image...';
+  result.replaceChildren();
+
+  try{
+    const response=await fetch('/generate-image-free',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({prompt})
+    });
+
+    const data=await response.json();
+    if(!response.ok) throw new Error(data.error||'Image generation failed.');
+
+    const img=document.createElement('img');
+    img.src=data.image_url;
+    img.alt='DREAM generated image';
+    img.style.cssText='width:100%;margin-top:12px;border-radius:12px';
+    result.appendChild(img);
+
+    const link=document.createElement('a');
+    link.href=data.image_url;
+    link.download='DREAM-AI-Image.jpg';
+    link.textContent='⬇️ DOWNLOAD IMAGE';
+    link.style.cssText='display:inline-block;margin-top:12px;padding:12px;background:#087f9f;color:white;border-radius:8px';
+
+    result.appendChild(link);
+    status.textContent='Image generated successfully!';
+    await loadHistory();
+
+    // Notify the Home Gallery.
+    try {
+      if ('BroadcastChannel' in window) {
+        const channel = new BroadcastChannel('dream-image-history');
+        channel.postMessage({type: 'updated'});
+        channel.close();
+      } else {
+        localStorage.setItem('dreamImageHistoryUpdated', String(Date.now()));
+      }
+    } catch (error) {
+      console.warn('Gallery sync notification failed:', error);
+    }
+  }catch(error){
+    status.textContent=error.message;
+  }finally{
+    button.disabled=false;
+  }
+}
+
+async function loadHistory(){
+  const status=document.getElementById('historyStatus');
+  const gallery=document.getElementById('historyGallery');
+  status.textContent='Loading history...';
+  gallery.replaceChildren();
+
+  try{
+    const response=await fetch('/image-history');
+    if(!response.ok) throw new Error('Could not load image history.');
+
+    const data=await response.json();
+    const images=data.images||[];
+
+    if(!images.length){
+      status.textContent='No saved images yet.';
+      return;
+    }
+
+    status.textContent=images.length+' saved image(s)';
+
+    images.forEach(item=>{
+      const card=document.createElement('div');
+      card.className='item';
+
+      const img=document.createElement('img');
+      img.src=item.image_url;
+      img.alt='DREAM generated image';
+      img.loading='lazy';
+      img.onclick=()=>openPreview(item.image_url);
+
+      const prompt=document.createElement('p');
+      prompt.textContent=item.prompt;
+
+      const date=document.createElement('small');
+      date.className='muted';
+      date.textContent=item.created_at||'';
+
+      const actions=document.createElement('div');
+      actions.className='actions';
+
+      const download=document.createElement('a');
+      download.href=item.image_url;
+      download.download=item.filename;
+      download.textContent='⬇️ DOWNLOAD';
+      download.style.cssText='background:#087f9f;color:white;border-radius:8px';
+
+      const del=document.createElement('button');
+      del.textContent='🗑️ DELETE';
+      del.onclick=async()=>{
+        if(!confirm('Delete this image?')) return;
+        del.disabled=true;
+        try{
+          const r=await fetch('/image-history/'+encodeURIComponent(item.filename),{
+            method:'DELETE'
+          });
+          if(!r.ok) throw new Error('Delete failed.');
+          await loadHistory();
+        }catch(error){
+          alert(error.message);
+          del.disabled=false;
+        }
+      };
+
+      actions.append(download,del);
+      card.append(img,prompt,date,actions);
+      gallery.appendChild(card);
+    });
+  }catch(error){
+    status.textContent=error.message;
+  }
+}
+
+function openPreview(url){
+  document.getElementById('previewImage').src=url;
+  document.getElementById('preview').style.display='flex';
+}
+
+function closePreview(){
+  document.getElementById('preview').style.display='none';
+  document.getElementById('previewImage').src='';
+}
+
+document.addEventListener('DOMContentLoaded',loadHistory);
+</script>
+</body>
+</html>

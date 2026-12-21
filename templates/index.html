@@ -98,7 +98,7 @@ Namaste Manab! Main DREAM hoon. Aapka personal AI assistant.
     value="Describe this image."
     style="width:100%;padding:10px;margin-top:10px;box-sizing:border-box;">
 
-  <button onclick="analyzeVisionImage()" style="margin-top:10px;">
+  <button type="button" onclick="analyzeVisionImage()" style="margin-top:10px;">
     🔍 ANALYZE IMAGE
   </button>
 
@@ -871,6 +871,23 @@ async function loadDreamImageHistory() {
 }
 
 document.addEventListener('DOMContentLoaded', loadDreamImageHistory);
+
+// Live updates from Creator Studio.
+if ('BroadcastChannel' in window) {
+  const dreamImageChannel = new BroadcastChannel('dream-image-history');
+  dreamImageChannel.onmessage = (event) => {
+    if (event.data?.type === 'updated') loadDreamImageHistory();
+  };
+}
+
+window.addEventListener('storage', (event) => {
+  if (event.key === 'dreamImageHistoryUpdated') loadDreamImageHistory();
+});
+
+window.addEventListener('focus', loadDreamImageHistory);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) loadDreamImageHistory();
+});
 </script>
 
 
