@@ -246,5 +246,188 @@ function closePreview(){
 
 document.addEventListener('DOMContentLoaded',loadHistory);
 </script>
+
+<!-- DREAM_CREATOR_YOUTUBE_UPGRADE_UI -->
+<section id="dreamCreatorUpgrade" style="margin:24px auto;max-width:1100px;padding:18px;color:inherit">
+<style>
+#dreamCreatorUpgrade .dc-card{background:#111c30;border:1px solid #263954;border-radius:15px;padding:16px;margin:14px 0}
+#dreamCreatorUpgrade input,#dreamCreatorUpgrade textarea,#dreamCreatorUpgrade select{box-sizing:border-box;width:100%;padding:12px;margin:7px 0;border-radius:9px;border:1px solid #38506d;background:#080f1c;color:white}
+#dreamCreatorUpgrade button{padding:11px 16px;margin:5px 3px;border:0;border-radius:9px;background:#087eaa;color:white;font-weight:600;cursor:pointer}
+#dreamCreatorUpgrade .dc-output{white-space:pre-wrap;overflow-wrap:anywhere;background:#080f1c;padding:13px;border-radius:9px;min-height:45px}
+#dreamCreatorUpgrade .dc-video{display:flex;gap:12px;align-items:center;padding:10px;border-bottom:1px solid #34445b}
+#dreamCreatorUpgrade .dc-video img{width:120px;max-width:35%;border-radius:8px}
+</style>
+
+<h2>✨ DREAM Creator Studio — Ultimate Tools</h2>
+
+<div class="dc-card">
+<h3>🧠 AI Content Creator</h3>
+<select id="dcTask">
+<option value="script">Video Script</option>
+<option value="title">10 Video Titles</option>
+<option value="description">Description + Hashtags</option>
+<option value="tags">Tags + Hashtags</option>
+<option value="shorts">Shorts Ideas</option>
+<option value="ideas">Video Ideas</option>
+</select>
+<select id="dcLanguage">
+<option>Hindi</option><option>English</option><option>Assamese</option><option>Hinglish</option>
+</select>
+<textarea id="dcTopic" rows="4" placeholder="Video topic likho..."></textarea>
+<button id="dcGenerate">✨ Generate with DREAM AI</button>
+<p id="dcAiStatus"></p>
+<div id="dcAiOutput" class="dc-output">AI result yahan dikhega.</div>
+<button id="dcCopyOutput">Copy Result</button>
+</div>
+
+<div class="dc-card">
+<h3>▶️ YouTube Channel Dashboard</h3>
+<button id="dcConnect">Connect YouTube</button>
+<button id="dcRefresh">Refresh Dashboard</button>
+<div id="dcChannel">Channel details load nahi hue.</div>
+<p id="dcChannelStatus"></p>
+</div>
+
+<div class="dc-card">
+<h3>📺 Recent YouTube Videos</h3>
+<button id="dcLoadVideos">Load Recent Videos</button>
+<div id="dcVideos"></div>
+</div>
+
+<div class="dc-card">
+<h3>⬆️ Upload Video to YouTube</h3>
+<form id="dcUploadForm">
+<input name="title" maxlength="100" placeholder="Video title" required>
+<textarea name="description" rows="3" maxlength="5000" placeholder="Description"></textarea>
+<input name="video" type="file" accept="video/*" required>
+<select name="privacy_status">
+<option value="private">Private</option>
+<option value="unlisted">Unlisted</option>
+<option value="public">Public</option>
+</select>
+<select name="made_for_kids" required>
+<option value="" selected disabled>Is this video made for kids?</option>
+<option value="yes">Yes, made for kids</option>
+<option value="no">No, not made for kids</option>
+</select>
+<button type="submit">Upload Video</button>
+</form>
+<p id="dcUploadStatus"></p>
+</div>
+
+<div class="dc-card">
+<h3>🖼️ YouTube Thumbnail Upload</h3>
+<form id="dcThumbForm">
+<input name="video_id" placeholder="YouTube Video ID" required>
+<input name="thumbnail" type="file" accept="image/jpeg,image/png" required>
+<button type="submit">Upload Thumbnail</button>
+</form>
+<p id="dcThumbStatus"></p>
+</div>
+
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+if ($("dcGenerate").dataset.ready) return;
+$("dcGenerate").dataset.ready = "1";
+console.log("DREAM Creator Studio JS initialized");
+console.log("YouTube Refresh button:", !!$("dcRefresh"));
+console.log("YouTube Videos button:", !!$("dcLoadVideos"));
+
+async function api(url, options={}) {
+ const r = await fetch(url, options);
+ const d = await r.json().catch(() => ({}));
+ if (!r.ok || d.success === false) throw Error(d.error || "Request failed");
+ return d;
+}
+
+$("dcGenerate").onclick = async () => {
+ const topic = $("dcTopic").value.trim();
+ if (!topic) return $("dcAiStatus").textContent = "Topic likho.";
+ $("dcGenerate").disabled = true;
+ $("dcAiStatus").textContent = "DREAM AI working...";
+ try {
+  const d = await api("/creator/ai-assist", {
+   method:"POST",
+   headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({task:$("dcTask").value,topic,language:$("dcLanguage").value})
+  });
+  $("dcAiOutput").textContent = d.text;
+  $("dcAiStatus").textContent = "Complete!";
+ } catch(e) { $("dcAiStatus").textContent = e.message; }
+ finally { $("dcGenerate").disabled = false; }
+};
+
+$("dcCopyOutput").onclick = async () => {
+ try {
+  await navigator.clipboard.writeText($("dcAiOutput").textContent);
+  $("dcAiStatus").textContent = "Copied!";
+ } catch(e) { $("dcAiStatus").textContent = "Manual copy required."; }
+};
+
+$("dcConnect").onclick = () => location.href = "/youtube/connect";
+
+$("dcRefresh").onclick = async () => {
+ $("dcChannelStatus").textContent = "Loading...";
+ try {
+  const d = await api("/youtube/channel");
+  const c = d.channel;
+  $("dcChannel").textContent =
+   `${c.title} | Subscribers: ${c.subscribers} | Views: ${c.views} | Videos: ${c.videos}`;
+  $("dcChannelStatus").textContent = "Dashboard updated.";
+ } catch(e) { $("dcChannelStatus").textContent = e.message; }
+};
+
+$("dcLoadVideos").onclick = async () => {
+ $("dcVideos").textContent = "Loading...";
+ try {
+  const d = await api("/youtube/videos");
+  $("dcVideos").replaceChildren();
+  d.videos.forEach(v => {
+   const item = document.createElement("div");
+   item.className = "dc-video";
+   const img = document.createElement("img");
+   img.src = v.thumbnail;
+   img.alt = "Video thumbnail";
+   const a = document.createElement("a");
+   a.href = v.url;
+   a.target = "_blank";
+   a.rel = "noopener noreferrer";
+   a.textContent = v.title;
+   item.append(img,a);
+   $("dcVideos").append(item);
+  });
+  if (!d.videos.length) $("dcVideos").textContent = "No videos found.";
+ } catch(e) { $("dcVideos").textContent = e.message; }
+};
+
+$("dcUploadForm").onsubmit = async e => {
+ e.preventDefault();
+ const form = e.currentTarget;
+ const file = form.elements.video.files[0];
+ if (!file) return;
+ if (file.size > 60*1024*1024) {
+  $("dcUploadStatus").textContent = "Maximum 60 MB.";
+  return;
+ }
+ $("dcUploadStatus").textContent = "Uploading...";
+ try {
+  const d = await api("/youtube/upload",{method:"POST",body:new FormData(form)});
+  $("dcUploadStatus").textContent = "Uploaded: " + d.url;
+ } catch(err) { $("dcUploadStatus").textContent = err.message; }
+};
+
+$("dcThumbForm").onsubmit = async e => {
+ e.preventDefault();
+ $("dcThumbStatus").textContent = "Uploading thumbnail...";
+ try {
+  const d = await api("/youtube/thumbnail",{method:"POST",body:new FormData(e.currentTarget)});
+  $("dcThumbStatus").textContent = d.message;
+ } catch(err) { $("dcThumbStatus").textContent = err.message; }
+};
+})();
+</script>
+<!-- END DREAM_CREATOR_YOUTUBE_UPGRADE_UI -->
+
 </body>
 </html>

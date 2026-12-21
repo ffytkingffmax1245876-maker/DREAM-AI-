@@ -24,7 +24,7 @@ app.config.update(
     PERMANENT_SESSION_LIFETIME=1800,
     SESSION_REFRESH_EACH_REQUEST=True
 )
-app.config['MAX_CONTENT_LENGTH'] = 8 * 1024 * 1024
+app.config['MAX_CONTENT_LENGTH'] = 64 * 1024 * 1024
 API_KEY = os.getenv("GEMINI_API_KEY")
 MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 DB_PATH = os.path.join(os.path.dirname(__file__), "dream_memory.db")
@@ -108,7 +108,7 @@ def require_dream_login():
     if session.get("dream_authenticated") is True:
         return None
 
-    if request.path in {"/", "/youtube/connect"}:
+    if request.path in {"/", "/youtube/connect", "/creator-studio"}:
         return redirect("/login")
 
     return jsonify({
@@ -1117,6 +1117,326 @@ def youtube_search():
 
 # ===== END YOUTUBE VIDEO SEARCH =====
 
+
+
+# ===== DREAM CREATOR STUDIO =====
+@app.route("/creator-studio")
+def creator_studio():
+    return render_template("creator_studio.html")
+# ===== END DREAM CREATOR STUDIO =====
+
+
+
+
+# ===== DREAM CREATOR STUDIO UPGRADE =====
+from werkzeug.utils import secure_filename
+
+def creator_youtube_service():
+    """Load and refresh the existing YouTube OAuth token."""
+    from google.oauth2.credentials import Credentials
+    from google.auth.transport.requests import Request
+    from googleapiclient.discovery import build
+
+    token_file = Path(__file__).resolve().parent / "youtube_token.json"
+    if not token_file.exists():
+        raise RuntimeError("YouTube account connected nahi hai. Pehle Connect YouTube karo.")
+
+    creds = Credentials.from_authorized_user_file(
+        str(token_file),
+        scopes=[
+            "https://www.googleapis.com/auth/youtube.readonly",
+            "https://www.googleapis.com/auth/youtube.upload"
+        ]
+    )
+
+    if creds.expired and creds.refresh_token:
+        creds.refresh(Request())
+        token_file.write_text(creds.to_json())
+        try:
+            token_file.chmod(0o600)
+        except OSError:
+            pass
+
+    if not creds.valid:
+        raise RuntimeError("YouTube login expire ho gaya. Dobara connect karo.")
+
+    return build("youtube", "v3", credentials=creds, cache_discovery=False)
+
+
+def creator_error(message, status=400):
+    return jsonify({"success": False, "error": str(message)}), status
+
+
+@app.route("/creator/ai-assist", methods=["POST"])
+def creator_ai_assist():
+    data = request.get_json(silent=True) or {}
+    task = str(data.get("task", "script")).strip().lower()
+    topic = str(data.get("topic", "")).strip()[:1500]
+    language = str(data.get("language", "Hindi")).strip()[:40]
+
+    allowed = {
+        "script": "Write an original YouTube video script with a strong opening, clear sections and a natural ending.",
+        "title": "Suggest 10 catchy but honest YouTube titles. Avoid misleading clickbait.",
+        "description": "Write a useful YouTube description with a short summary and relevant hashtags.",
+        "tags": "Suggest relevant YouTube tags and hashtags, comma separated.",
+        "shorts": "Create 5 original YouTube Shorts ideas with a short hook and outline for each.",
+        "ideas": "Suggest 10 original video ideas with a one-line explanation for each."
+    }
+
+    if task not in allowed:
+        return creator_error("Unknown creator task.")
+    if not topic:
+        return creator_error("Pehle video ka topic likho.")
+    if not API_KEY:
+        return creator_error("GEMINI_API_KEY configured nahi hai.", 503)
+
+    prompt = (
+        "You are DREAM Creator Assistant. Create original, useful content. "
+        "Do not invent facts, statistics, quotes, sponsorships or personal experiences. "
+        "If facts are uncertain, say so. Keep the result suitable for a general audience. "
+        f"Language: {language}. Task: {allowed[task]} "
+        f"Video topic and user notes: {topic}"
+    )
+
+    try:
+        url = (
+            "https://generativelanguage.googleapis.com/v1beta/models/"
+            + MODEL + ":generateContent"
+        )
+        response = requests.post(
+            url,
+            headers={"x-goog-api-key": API_KEY},
+            json={
+                "contents": [{"parts": [{"text": prompt}]}],
+                "generationConfig": {
+                    "temperature": 0.7,
+                    "maxOutputTokens": 2500
+                }
+            },
+            timeout=60
+        )
+        if response.status_code != 200:
+            return creator_error(
+                "Gemini API error: " + response.text[:500],
+                502
+            )
+
+        result = response.json()
+        parts = result.get("candidates", [{}])[0].get(
+            "content", {}
+        ).get("parts", [])
+        output = "\n".join(
+            part.get("text", "") for part in parts if part.get("text")
+        ).strip()
+
+        if not output:
+            return creator_error("AI se empty response mila.", 502)
+
+        return jsonify({"success": True, "text": output})
+
+    except requests.RequestException as exc:
+        return creator_error("AI connection error: " + str(exc), 502)
+    except Exception as exc:
+        app.logger.exception("Creator AI error")
+        return creator_error("AI generation failed: " + str(exc), 500)
+
+
+@app.route("/youtube/channel", methods=["GET"])
+def creator_youtube_channel():
+    try:
+        yt = creator_youtube_service()
+        result = yt.channels().list(
+            part="snippet,statistics,contentDetails",
+            mine=True
+        ).execute()
+
+        items = result.get("items", [])
+        if not items:
+            return creator_error("Connected account par channel nahi mila.", 404)
+
+        channel = items[0]
+        stats = channel.get("statistics", {})
+        snippet = channel.get("snippet", {})
+        details = channel.get("contentDetails", {})
+
+        return jsonify({
+            "success": True,
+            "channel": {
+                "title": snippet.get("title", ""),
+                "description": snippet.get("description", ""),
+                "thumbnail": snippet.get("thumbnails", {}).get(
+                    "medium", {}
+                ).get("url", ""),
+                "subscribers": stats.get("subscriberCount", "Hidden"),
+                "views": stats.get("viewCount", "0"),
+                "videos": stats.get("videoCount", "0"),
+                "uploadsPlaylist": details.get(
+                    "relatedPlaylists", {}
+                ).get("uploads", "")
+            }
+        })
+    except Exception as exc:
+        app.logger.exception("YouTube channel error")
+        return creator_error(str(exc), 502)
+
+
+@app.route("/youtube/videos", methods=["GET"])
+def creator_youtube_videos():
+    try:
+        yt = creator_youtube_service()
+        channel_result = yt.channels().list(
+            part="contentDetails", mine=True
+        ).execute()
+        channels = channel_result.get("items", [])
+        if not channels:
+            return creator_error("YouTube channel nahi mila.", 404)
+
+        playlist_id = channels[0]["contentDetails"]["relatedPlaylists"]["uploads"]
+        result = yt.playlistItems().list(
+            part="snippet,contentDetails",
+            playlistId=playlist_id,
+            maxResults=15
+        ).execute()
+
+        videos = []
+        for item in result.get("items", []):
+            snippet = item.get("snippet", {})
+            video_id = item.get("contentDetails", {}).get("videoId", "")
+            if not video_id:
+                continue
+            videos.append({
+                "id": video_id,
+                "title": snippet.get("title", ""),
+                "publishedAt": snippet.get("publishedAt", ""),
+                "thumbnail": snippet.get("thumbnails", {}).get(
+                    "medium", {}
+                ).get("url", ""),
+                "url": "https://www.youtube.com/watch?v=" + video_id
+            })
+
+        return jsonify({"success": True, "videos": videos})
+    except Exception as exc:
+        app.logger.exception("YouTube videos error")
+        return creator_error(str(exc), 502)
+
+
+@app.route("/youtube/upload", methods=["POST"])
+def creator_youtube_upload():
+    video = request.files.get("video")
+    if not video or not video.filename:
+        return creator_error("Video file select karo.")
+
+    filename = secure_filename(video.filename)
+    allowed_extensions = {".mp4", ".mov", ".avi", ".wmv", ".mpeg", ".mpg"}
+    if Path(filename).suffix.lower() not in allowed_extensions:
+        return creator_error("Supported formats: MP4, MOV, AVI, WMV, MPEG.")
+
+    title = str(request.form.get("title", "")).strip()[:100]
+    description = str(request.form.get("description", "")).strip()[:5000]
+    privacy = str(request.form.get("privacy_status", "private")).lower()
+    made_for_kids = str(request.form.get("made_for_kids", "")).strip().lower()
+
+    if not title:
+        return creator_error("Video title required hai.")
+    if privacy not in {"private", "unlisted", "public"}:
+        return creator_error("Invalid privacy setting.")
+    if made_for_kids not in {"yes", "no"}:
+        return creator_error("Video audience selection required hai.")
+
+    import tempfile
+    from googleapiclient.http import MediaFileUpload
+
+    temp_path = None
+    try:
+        yt = creator_youtube_service()
+        with tempfile.NamedTemporaryFile(
+            suffix=Path(filename).suffix, delete=False
+        ) as temp:
+            temp_path = temp.name
+            video.save(temp_path)
+
+        media = MediaFileUpload(
+            temp_path,
+            mimetype=video.mimetype or "video/mp4",
+            chunksize=8 * 1024 * 1024,
+            resumable=True
+        )
+        body = {
+            "snippet": {
+                "title": title,
+                "description": description
+            },
+            "status": {
+                "privacyStatus": privacy,
+                "selfDeclaredMadeForKids": (made_for_kids == "yes")
+            }
+        }
+
+        result = yt.videos().insert(
+            part="snippet,status",
+            body=body,
+            media_body=media
+        ).execute()
+
+        video_id = result.get("id", "")
+        return jsonify({
+            "success": True,
+            "videoId": video_id,
+            "url": "https://www.youtube.com/watch?v=" + video_id
+        })
+    except Exception as exc:
+        app.logger.exception("YouTube upload error")
+        return creator_error("Upload failed: " + str(exc), 502)
+    finally:
+        if temp_path and os.path.exists(temp_path):
+            os.remove(temp_path)
+
+
+@app.route("/youtube/thumbnail", methods=["POST"])
+def creator_youtube_thumbnail():
+    video_id = str(request.form.get("video_id", "")).strip()
+    image_file = request.files.get("thumbnail")
+
+    if not video_id or len(video_id) > 30:
+        return creator_error("Valid YouTube video ID required.")
+    if not image_file or not image_file.filename:
+        return creator_error("Thumbnail image select karo.")
+
+    import tempfile
+    from googleapiclient.http import MediaFileUpload
+
+    temp_path = None
+    try:
+        from PIL import Image
+        with tempfile.NamedTemporaryFile(suffix=".jpg", delete=False) as temp:
+            temp_path = temp.name
+            image_file.save(temp_path)
+
+        with Image.open(temp_path) as img:
+            if img.format not in {"JPEG", "PNG"}:
+                return creator_error("Thumbnail JPG ya PNG hona chahiye.")
+            if img.width < 640 or img.height < 360:
+                return creator_error("Thumbnail minimum 640 x 360 pixels hona chahiye.")
+            if img.width > 4000 or img.height > 4000:
+                return creator_error("Thumbnail dimensions bahut bade hain.")
+
+        yt = creator_youtube_service()
+        result = yt.thumbnails().set(
+            videoId=video_id,
+            media_body=MediaFileUpload(
+                temp_path, mimetype="image/jpeg"
+            )
+        ).execute()
+
+        return jsonify({"success": True, "message": "Thumbnail upload request successful."})
+    except Exception as exc:
+        app.logger.exception("YouTube thumbnail error")
+        return creator_error("Thumbnail upload failed: " + str(exc), 502)
+    finally:
+        if temp_path and os.path.exists(temp_path):
+            os.remove(temp_path)
+
+# ===== END DREAM CREATOR STUDIO UPGRADE =====
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=5000, debug=False)
