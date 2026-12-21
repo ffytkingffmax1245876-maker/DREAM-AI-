@@ -72,7 +72,7 @@ public class MainActivity extends Activity {
                 Uri origin = request.getOrigin();
 
                 if (!"https".equals(origin.getScheme())
-                        || !"dream-ai-difk.onrender.com".equals(origin.getHost())) {
+                        || !"dream-ai-1-r9is.onrender.com".equals(origin.getHost())) {
                     request.deny();
                     return;
                 }
@@ -110,7 +110,7 @@ public class MainActivity extends Activity {
             }
         });
 
-        webView.loadUrl("https://dream-ai-difk.onrender.com");
+        webView.loadUrl("https://dream-ai-1-r9is.onrender.com");
     }
 
     private class DreamNativeTTS {
