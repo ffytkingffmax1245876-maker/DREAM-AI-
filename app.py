@@ -102,7 +102,7 @@ LOGIN_PASSWORD_HASH = os.getenv("DREAM_ACCESS_PASSWORD_HASH", "")
 
 @app.before_request
 def require_dream_login():
-    if request.endpoint in {"login", "health", "static"}:
+    if request.endpoint in {"login", "health", "static", "youtube_callback"}:
         return None
 
     if session.get("dream_authenticated") is True:
