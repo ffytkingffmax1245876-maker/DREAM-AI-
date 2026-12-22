@@ -1,8 +1,10 @@
+
 package com.dreamai.app;
 
 import android.app.Activity;
 import android.os.Bundle;
 import android.Manifest;
+import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.webkit.WebView;
@@ -12,6 +14,8 @@ import android.webkit.WebSettings;
 import android.webkit.WebResourceRequest;
 import android.webkit.PermissionRequest;
 import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient.FileChooserParams;
 import android.speech.tts.TextToSpeech;
 import java.util.Locale;
 
@@ -20,12 +24,14 @@ public class MainActivity extends Activity {
     private WebView webView;
     private PermissionRequest pendingRequest;
     private TextToSpeech textToSpeech;
+    private ValueCallback<Uri[]> filePathCallback;
 
     private boolean ttsReady = false;
     private String pendingText = "";
     private String pendingLanguage = "hi-IN";
 
     private static final int MIC_REQUEST = 101;
+    private static final int FILE_CHOOSER_REQUEST = 102;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -54,7 +60,9 @@ public class MainActivity extends Activity {
         settings.setLoadWithOverviewMode(true);
         settings.setUseWideViewPort(true);
 
-        webView.addJavascriptInterface(new DreamNativeTTS(), "DREAMNativeTTS");
+        webView.addJavascriptInterface(
+            new DreamNativeTTS(), "DREAMNativeTTS"
+        );
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
@@ -65,6 +73,32 @@ public class MainActivity extends Activity {
         });
 
         webView.setWebChromeClient(new WebChromeClient() {
+
+            @Override
+            public boolean onShowFileChooser(
+                    WebView view,
+                    ValueCallback<Uri[]> callback,
+                    FileChooserParams params) {
+
+                if (filePathCallback != null) {
+                    filePathCallback.onReceiveValue(null);
+                }
+
+                filePathCallback = callback;
+
+                try {
+                    Intent intent = params.createIntent();
+                    startActivityForResult(
+                        intent, FILE_CHOOSER_REQUEST
+                    );
+                    return true;
+
+                } catch (Exception e) {
+                    filePathCallback = null;
+                    callback.onReceiveValue(null);
+                    return false;
+                }
+            }
 
             @Override
             public void onPermissionRequest(PermissionRequest request) {
@@ -111,6 +145,29 @@ public class MainActivity extends Activity {
         });
 
         webView.loadUrl("https://dream-ai-1-r9is.onrender.com");
+    }
+
+    @Override
+    protected void onActivityResult(
+            int requestCode, int resultCode, Intent data) {
+
+        super.onActivityResult(requestCode, resultCode, data);
+
+        if (requestCode == FILE_CHOOSER_REQUEST) {
+
+            if (filePathCallback != null) {
+                Uri[] results = null;
+
+                if (resultCode == RESULT_OK) {
+                    results = FileChooserParams.parseResult(
+                        resultCode, data
+                    );
+                }
+
+                filePathCallback.onReceiveValue(results);
+                filePathCallback = null;
+            }
+        }
     }
 
     private class DreamNativeTTS {
@@ -199,6 +256,12 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+
+        if (filePathCallback != null) {
+            filePathCallback.onReceiveValue(null);
+            filePathCallback = null;
+        }
+
         if (pendingRequest != null) {
             pendingRequest.deny();
             pendingRequest = null;
