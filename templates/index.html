@@ -87,17 +87,22 @@ Namaste Manab! Main DREAM hoon. Aapka personal AI assistant.
 
 <div class="controls">
 
-<div style="margin-top:12px;padding:12px;background:#111c30;border:1px solid #00eaff;border-radius:12px;">
-  <h3 style="color:#00eaff;margin-top:0;">📷 DREAM VISION AI</h3>
+<div style="width:min(220px,100%);box-sizing:border-box;margin-top:8px;padding:7px;background:#111c30;border:1px solid #00eaff;border-radius:9px;">
+  <h3 style="color:#00eaff;font-size:12px;margin:0 0 5px;">📷 DREAM VISION AI</h3>
 
   <input id="visionInput" type="file" accept="image/png,image/jpeg,image/webp"
-    onchange="previewVisionImage()">
+    onchange="previewVisionImage()" style="width:100%;max-width:100%;font-size:10px;">
 
   <div id="visionPreview" style="margin-top:10px;"></div>
 
   <input id="visionPrompt" placeholder="Ask DREAM about this image..."
     value="Describe this image."
-    style="width:100%;padding:10px;margin-top:10px;box-sizing:border-box;">
+    style="width:100%;padding:5px;margin-top:5px;box-sizing:border-box;font-size:10px;">
+  <button type="button" onclick="analyzeVisionImage()"
+    style="display:block;width:fit-content;padding:3px 6px;font-size:9px;margin:5px 0 0 auto;">
+    🔍 ANALYZE
+  </button>
+
 
   <div id="visionResult" style="white-space:pre-wrap;color:white;margin-top:12px;"></div>
 </div>
@@ -585,10 +590,7 @@ border-radius:14px;padding:14px;margin:14px 0;">
     🎨 GENERATE IMAGE
   </button>
 
-  <button type="button" onclick="analyzeVisionImage()"
-    style="display:block;width:auto;padding:8px 14px;font-size:12px;margin:10px 0;">
-    🔍 ANALYZE IMAGE
-  </button>
+  
   <p id="generationStatus"></p>
   <div id="generatedImage"></div>
 </div>
