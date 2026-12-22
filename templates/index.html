@@ -99,11 +99,6 @@ Namaste Manab! Main DREAM hoon. Aapka personal AI assistant.
     value="Describe this image."
     style="width:100%;padding:10px;margin-top:10px;box-sizing:border-box;">
 
-  <button type="button" onclick="analyzeVisionImage()"
-    style="display:block;width:auto;padding:7px 13px;font-size:12px;margin:10px 0 0 auto;">
-    🔍 ANALYZE IMAGE
-  </button>
-
   <div id="visionResult" style="white-space:pre-wrap;color:white;margin-top:12px;"></div>
 </div>
 
@@ -588,6 +583,11 @@ border-radius:14px;padding:14px;margin:14px 0;">
     style="margin-top:10px;padding:12px;background:#087f9f;
     color:white;border:0;border-radius:8px;width:100%;">
     🎨 GENERATE IMAGE
+  </button>
+
+  <button type="button" onclick="analyzeVisionImage()"
+    style="display:block;width:auto;padding:8px 14px;font-size:12px;margin:10px 0;">
+    🔍 ANALYZE IMAGE
   </button>
   <p id="generationStatus"></p>
   <div id="generatedImage"></div>
