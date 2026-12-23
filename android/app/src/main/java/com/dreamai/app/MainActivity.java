@@ -17,7 +17,15 @@ import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient.FileChooserParams;
 import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
 import java.util.Locale;
+import java.io.File;
+import java.io.InputStream;
+import java.io.FileOutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import com.chaquo.python.Python;
+import com.chaquo.python.android.AndroidPlatform;
 
 public class MainActivity extends Activity {
 
@@ -45,6 +53,38 @@ public class MainActivity extends Activity {
                 ttsReady = true;
                 textToSpeech.setSpeechRate(0.95f);
                 textToSpeech.setPitch(1.05f);
+
+                textToSpeech.setOnUtteranceProgressListener(
+                    new UtteranceProgressListener() {
+                        @Override
+                        public void onStart(String utteranceId) {
+                            if ("DREAM_REPLY".equals(utteranceId)) {
+                                notifyAvatar("startDreamTalking");
+                            }
+                        }
+
+                        @Override
+                        public void onDone(String utteranceId) {
+                            if ("DREAM_REPLY".equals(utteranceId)) {
+                                notifyAvatar("finishDreamTalking");
+                            }
+                        }
+
+                        @Override
+                        public void onError(String utteranceId) {
+                            if ("DREAM_REPLY".equals(utteranceId)) {
+                                notifyAvatar("finishDreamTalking");
+                            }
+                        }
+
+                        @Override
+                        public void onStop(String utteranceId, boolean interrupted) {
+                            if ("DREAM_REPLY".equals(utteranceId)) {
+                                notifyAvatar("finishDreamTalking");
+                            }
+                        }
+                    }
+                );
 
                 if (!pendingText.isEmpty()) {
                     speakNow(pendingText, pendingLanguage);
@@ -105,8 +145,8 @@ public class MainActivity extends Activity {
 
                 Uri origin = request.getOrigin();
 
-                if (!"https".equals(origin.getScheme())
-                        || !"dream-ai-1-r9is.onrender.com".equals(origin.getHost())) {
+                if (!"http".equals(origin.getScheme())
+                        || !"127.0.0.1".equals(origin.getHost())) {
                     request.deny();
                     return;
                 }
@@ -144,7 +184,99 @@ public class MainActivity extends Activity {
             }
         });
 
-        webView.loadUrl("https://dream-ai-1-r9is.onrender.com");
+        startLocalServerAndLoad();
+    }
+
+
+    private void copyAssetFolder(String assetPath, File destination)
+            throws Exception {
+        String[] items = getAssets().list(assetPath);
+        if (items != null && items.length > 0) {
+            if (!destination.exists()) destination.mkdirs();
+            for (String item : items) {
+                if (item.endsWith(".bak")) continue;
+                copyAssetFolder(
+                    assetPath + "/" + item,
+                    new File(destination, item)
+                );
+            }
+        } else {
+            if (assetPath.endsWith(".bak")) return;
+            File parent = destination.getParentFile();
+            if (parent != null) parent.mkdirs();
+            try (InputStream in = getAssets().open(assetPath);
+                 FileOutputStream out = new FileOutputStream(destination)) {
+                byte[] buffer = new byte[8192];
+                int count;
+                while ((count = in.read(buffer)) != -1) {
+                    out.write(buffer, 0, count);
+                }
+            }
+        }
+    }
+
+    private void startLocalServerAndLoad() {
+        new Thread(() -> {
+            try {
+                copyAssetFolder(
+                    "templates", new File(getFilesDir(), "templates")
+                );
+                copyAssetFolder(
+                    "static", new File(getFilesDir(), "static")
+                );
+
+                if (!Python.isStarted()) {
+                    Python.start(new AndroidPlatform(this));
+                }
+
+                Python.getInstance()
+                    .getModule("dream_server")
+                    .callAttr("start", getFilesDir().getAbsolutePath());
+
+                boolean ready = false;
+                for (int i = 0; i < 60; i++) {
+                    HttpURLConnection connection = null;
+                    try {
+                        connection = (HttpURLConnection)
+                            new URL("http://127.0.0.1:5000/health")
+                                .openConnection();
+                        connection.setConnectTimeout(1500);
+                        connection.setReadTimeout(1500);
+                        connection.setRequestMethod("GET");
+                        ready = connection.getResponseCode() == 200;
+                    } catch (Exception ignored) {
+                        ready = false;
+                    } finally {
+                        if (connection != null) connection.disconnect();
+                    }
+                    if (ready) break;
+                    Thread.sleep(500);
+                }
+
+                final boolean serverReady = ready;
+                runOnUiThread(() -> {
+                    if (serverReady) {
+                        webView.loadUrl("http://127.0.0.1:5000/");
+                    } else {
+                        webView.loadData(
+                            "<h3>DREAM AI server did not start.</h3>"
+                            + "<p>Please check the app logs.</p>",
+                            "text/html", "UTF-8"
+                        );
+                    }
+                });
+            } catch (Exception e) {
+                final String message = e.toString();
+                runOnUiThread(() -> webView.loadData(
+                    "<h3>DREAM AI startup error</h3><p>"
+                    + message.replace("&", "&amp;")
+                             .replace("<", "&lt;")
+                             .replace(">", "&gt;")
+                    + "</p>",
+                    "text/html", "UTF-8"
+                ));
+            }
+        }, "DREAM-Local-Server").start();
     }
 
     @Override
@@ -196,6 +328,18 @@ public class MainActivity extends Activity {
                 }
             });
         }
+    }
+
+    private void notifyAvatar(String functionName) {
+        if (webView == null) return;
+
+        webView.post(() -> {
+            webView.evaluateJavascript(
+                "if (typeof " + functionName + " === 'function') " +
+                functionName + "();",
+                null
+            );
+        });
     }
 
     private void speakNow(String text, String language) {
