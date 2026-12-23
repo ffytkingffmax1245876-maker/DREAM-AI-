@@ -1094,74 +1094,7 @@ style="background:#7857ff;color:white;width:100%;padding:12px;">
 </div>
 <!-- END DREAM CREATOR STUDIO BUTTON -->
 
-<!-- DREAM AI YOUTUBE PANEL -->
-<div id="dreamYoutubePanel"
-style="margin-top:18px;padding:15px;background:#111c30;
-border:1px solid #ff0033;border-radius:12px;">
 
-<h3 style="color:#ff4d67;margin-top:0;">▶ DREAM YOUTUBE</h3>
-
-<p id="youtubeStatus" style="color:#a9c5d8;">
-Checking YouTube connection...
-</p>
-
-<div style="display:flex;gap:8px;flex-wrap:wrap;">
-<button onclick="connectDreamYouTube()"
-style="background:#ff0033;color:white;">
-▶ CONNECT YOUTUBE
-</button>
-
-<button onclick="disconnectDreamYouTube()"
-style="background:#293d55;color:white;">
-DISCONNECT
-</button>
-</div>
-
-<p style="color:#819eb5;font-size:12px;">
-Connect your Google account securely to enable YouTube integration.
-</p>
-</div>
-
-<script>
-async function checkDreamYouTube() {
-  const status = document.getElementById('youtubeStatus');
-  try {
-    const response = await fetch('/youtube/status');
-    const data = await response.json();
-
-    status.textContent = data.connected
-      ? '● YouTube account connected'
-      : '● YouTube account not connected';
-
-    status.style.color = data.connected ? '#00e6a0' : '#ffb0b0';
-  } catch (error) {
-    status.textContent = 'Connection status unavailable.';
-  }
-}
-
-function connectDreamYouTube() {
-  window.location.href = '/youtube/connect';
-}
-
-async function disconnectDreamYouTube() {
-  if (!confirm('Disconnect YouTube from DREAM AI?')) return;
-
-  try {
-    const response = await fetch('/youtube/disconnect', {
-      method: 'POST'
-    });
-
-    if (!response.ok) throw new Error('Disconnect failed');
-
-    await checkDreamYouTube();
-  } catch (error) {
-    alert(error.message);
-  }
-}
-
-document.addEventListener('DOMContentLoaded', checkDreamYouTube);
-</script>
-<!-- END DREAM AI YOUTUBE PANEL -->
 
 <!-- DREAM_AVATAR_PATCH_START -->
 <aside id="dream-avatar-panel" aria-label="DREAM LIVE Avatar Control Center">

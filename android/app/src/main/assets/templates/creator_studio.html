@@ -282,7 +282,6 @@ document.addEventListener('DOMContentLoaded',loadHistory);
 
 <div class="dc-card">
 <h3>▶️ YouTube Channel Dashboard</h3>
-<button id="dcConnect">Connect YouTube</button>
 <button id="dcRefresh">Refresh Dashboard</button>
 <div id="dcChannel">Channel details load nahi hue.</div>
 <p id="dcChannelStatus"></p>
@@ -364,8 +363,6 @@ $("dcCopyOutput").onclick = async () => {
   $("dcAiStatus").textContent = "Copied!";
  } catch(e) { $("dcAiStatus").textContent = "Manual copy required."; }
 };
-
-$("dcConnect").onclick = () => location.href = "/youtube/connect";
 
 $("dcRefresh").onclick = async () => {
  $("dcChannelStatus").textContent = "Loading...";

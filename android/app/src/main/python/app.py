@@ -22,8 +22,16 @@ DATA_DIR = Path(os.environ.get(
 )).resolve()
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 
-TEMPLATE_DIR = os.environ.get("DREAM_TEMPLATE_DIR", "templates")
-STATIC_DIR = os.environ.get("DREAM_STATIC_DIR", "static")
+TEMPLATE_DIR = str(Path(
+    os.environ.get("DREAM_TEMPLATE_DIR", "templates")
+).resolve())
+
+STATIC_DIR = str(Path(
+    os.environ.get("DREAM_STATIC_DIR", "static")
+).resolve())
+
+Path(TEMPLATE_DIR).mkdir(parents=True, exist_ok=True)
+Path(STATIC_DIR).mkdir(parents=True, exist_ok=True)
 
 app = Flask(
     __name__,
