@@ -1,5 +1,7 @@
 import os
 import secrets
+import hashlib
+import time
 import base64
 from io import BytesIO
 from PIL import Image, UnidentifiedImageError
@@ -9,6 +11,7 @@ from flask import Flask, render_template, request, jsonify, redirect, session
 from dotenv import load_dotenv
 from pathlib import Path
 from werkzeug.security import check_password_hash
+from werkzeug.utils import secure_filename
 
 load_dotenv(".env", override=True)
 
@@ -94,18 +97,148 @@ def init_db():
         """, (default_id,))
 
 
+
 init_db()
+
+
+def init_mobile_auth_db():
+    with get_db() as conn:
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS mobile_tokens (
+                token_hash TEXT PRIMARY KEY,
+                created_at INTEGER NOT NULL,
+                expires_at INTEGER NOT NULL,
+                revoked_at INTEGER
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS mobile_login_attempts (
+                ip_hash TEXT PRIMARY KEY,
+                window_started INTEGER NOT NULL,
+                attempts INTEGER NOT NULL
+            )
+        """)
+
+
+init_mobile_auth_db()
 
 
 LOGIN_PASSWORD_HASH = os.getenv("DREAM_ACCESS_PASSWORD_HASH", "")
 
 
+
+
+MOBILE_TOKEN_LIFETIME = 12 * 60 * 60
+MOBILE_LOGIN_WINDOW = 15 * 60
+MOBILE_LOGIN_MAX_ATTEMPTS = 5
+
+
+def get_mobile_bearer_token():
+    header = request.headers.get("Authorization", "")
+    scheme, separator, token = header.partition(" ")
+    if not separator or scheme.lower() != "bearer":
+        return ""
+    return token.strip()
+
+
+def mobile_token_is_valid():
+    token = get_mobile_bearer_token()
+    if not token or len(token) > 256:
+        return False
+
+    token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    now = int(time.time())
+
+    with get_db() as conn:
+        row = conn.execute(
+            """
+            SELECT expires_at, revoked_at
+            FROM mobile_tokens
+            WHERE token_hash = ?
+            """,
+            (token_hash,)
+        ).fetchone()
+
+    return bool(
+        row
+        and row["revoked_at"] is None
+        and row["expires_at"] > now
+    )
+
+
+def mobile_ip_hash():
+    address = request.remote_addr or "unknown"
+    return hashlib.sha256(address.encode("utf-8")).hexdigest()
+
+
+def mobile_login_rate_limited():
+    now = int(time.time())
+    key = mobile_ip_hash()
+
+    with get_db() as conn:
+        row = conn.execute(
+            """
+            SELECT window_started, attempts
+            FROM mobile_login_attempts
+            WHERE ip_hash = ?
+            """,
+            (key,)
+        ).fetchone()
+
+    if not row:
+        return False
+
+    if now - row["window_started"] >= MOBILE_LOGIN_WINDOW:
+        return False
+
+    return row["attempts"] >= MOBILE_LOGIN_MAX_ATTEMPTS
+
+
+def record_mobile_login_failure():
+    now = int(time.time())
+    key = mobile_ip_hash()
+
+    with get_db() as conn:
+        row = conn.execute(
+            """
+            SELECT window_started, attempts
+            FROM mobile_login_attempts
+            WHERE ip_hash = ?
+            """,
+            (key,)
+        ).fetchone()
+
+        if not row or now - row["window_started"] >= MOBILE_LOGIN_WINDOW:
+            conn.execute(
+                """
+                INSERT OR REPLACE INTO mobile_login_attempts
+                    (ip_hash, window_started, attempts)
+                VALUES (?, ?, 1)
+                """,
+                (key, now)
+            )
+        else:
+            conn.execute(
+                """
+                UPDATE mobile_login_attempts
+                SET attempts = attempts + 1
+                WHERE ip_hash = ?
+                """,
+                (key,)
+            )
+
+
 @app.before_request
 def require_dream_login():
-    if request.endpoint in {"login", "health", "static", "youtube_callback"}:
+    if request.endpoint in {
+        "login", "health", "static", "youtube_callback", "mobile_login"
+    }:
         return None
 
     if session.get("dream_authenticated") is True:
+        return None
+
+    if mobile_token_is_valid():
         return None
 
     if request.path in {"/", "/youtube/connect", "/creator-studio"}:
@@ -115,6 +248,209 @@ def require_dream_login():
         "success": False,
         "error": "Authentication required"
     }), 401
+
+
+@app.route("/api/mobile/login", methods=["POST"])
+def mobile_login():
+    if not LOGIN_PASSWORD_HASH:
+        return jsonify({
+            "success": False,
+            "error": "Login is not configured"
+        }), 503
+
+    if mobile_login_rate_limited():
+        return jsonify({
+            "success": False,
+            "error": "Too many login attempts. Try again later."
+        }), 429
+
+    if not request.is_json:
+        return jsonify({
+            "success": False,
+            "error": "JSON request required"
+        }), 415
+
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({
+            "success": False,
+            "error": "Invalid JSON body"
+        }), 400
+
+    password = data.get("password", "")
+
+    if not isinstance(password, str) or not password or len(password) > 1024:
+        record_mobile_login_failure()
+        return jsonify({
+            "success": False,
+            "error": "Invalid password"
+        }), 401
+
+    if not check_password_hash(LOGIN_PASSWORD_HASH, password):
+        record_mobile_login_failure()
+        return jsonify({
+            "success": False,
+            "error": "Incorrect password"
+        }), 401
+
+    key = mobile_ip_hash()
+    with get_db() as conn:
+        conn.execute(
+            "DELETE FROM mobile_login_attempts WHERE ip_hash = ?",
+            (key,)
+        )
+
+    token = secrets.token_urlsafe(32)
+    token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    now = int(time.time())
+    expires_at = now + MOBILE_TOKEN_LIFETIME
+
+    with get_db() as conn:
+        # Remove expired/revoked records during login.
+        conn.execute(
+            """
+            DELETE FROM mobile_tokens
+            WHERE expires_at <= ? OR revoked_at IS NOT NULL
+            """,
+            (now,)
+        )
+        conn.execute(
+            """
+            INSERT INTO mobile_tokens
+                (token_hash, created_at, expires_at, revoked_at)
+            VALUES (?, ?, ?, NULL)
+            """,
+            (token_hash, now, expires_at)
+        )
+
+    return jsonify({
+        "success": True,
+        "token": token,
+        "token_type": "Bearer",
+        "expires_in": MOBILE_TOKEN_LIFETIME
+    }), 200
+
+
+@app.route("/api/mobile/logout", methods=["POST"])
+def mobile_logout():
+    token = get_mobile_bearer_token()
+    if not token:
+        return jsonify({
+            "success": False,
+            "error": "Bearer token required"
+        }), 400
+
+    token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+    with get_db() as conn:
+        conn.execute(
+            """
+            UPDATE mobile_tokens
+            SET revoked_at = ?
+            WHERE token_hash = ? AND revoked_at IS NULL
+            """,
+            (int(time.time()), token_hash)
+        )
+
+    return jsonify({"success": True}), 200
+
+
+
+@app.route("/api/mobile/gemini", methods=["POST"])
+def mobile_gemini_proxy():
+    if not API_KEY:
+        return jsonify({
+            "success": False,
+            "error": "Gemini API is not configured on the server."
+        }), 503
+
+    if request.content_length and request.content_length > 24 * 1024 * 1024:
+        return jsonify({
+            "success": False,
+            "error": "Request is too large."
+        }), 413
+
+    if not request.is_json:
+        return jsonify({
+            "success": False,
+            "error": "JSON request required."
+        }), 415
+
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({
+            "success": False,
+            "error": "Invalid JSON body."
+        }), 400
+
+    model = data.get("model", MODEL)
+    payload = data.get("payload")
+
+    allowed_models = {MODEL, "gemini-3.1-flash-image"}
+    if not isinstance(model, str) or model not in allowed_models:
+        return jsonify({
+            "success": False,
+            "error": "Model is not allowed."
+        }), 400
+
+    if not isinstance(payload, dict):
+        return jsonify({
+            "success": False,
+            "error": "Gemini payload must be a JSON object."
+        }), 400
+
+    contents = payload.get("contents")
+    if not isinstance(contents, list) or not contents:
+        return jsonify({
+            "success": False,
+            "error": "Gemini contents are missing."
+        }), 400
+
+    url = (
+        "https://generativelanguage.googleapis.com/v1beta/models/"
+        + model + ":generateContent"
+    )
+
+    try:
+        response = requests.post(
+            url,
+            headers={
+                "x-goog-api-key": API_KEY,
+                "Content-Type": "application/json"
+            },
+            json=payload,
+            timeout=120
+        )
+
+        try:
+            result = response.json()
+        except ValueError:
+            result = {}
+
+        if response.status_code != 200:
+            app.logger.warning(
+                "Mobile Gemini proxy returned HTTP %s",
+                response.status_code
+            )
+            return jsonify({
+                "success": False,
+                "error": "Gemini request failed.",
+                "provider_status": response.status_code
+            }), 502
+
+        return jsonify(result), 200
+
+    except requests.Timeout:
+        return jsonify({
+            "success": False,
+            "error": "Gemini request timed out."
+        }), 504
+    except requests.RequestException:
+        app.logger.exception("Mobile Gemini proxy connection failed")
+        return jsonify({
+            "success": False,
+            "error": "Could not connect to Gemini."
+        }), 502
 
 
 @app.route("/login", methods=["GET", "POST"])
@@ -350,10 +686,69 @@ def chat_history():
 
 @app.route("/chat", methods=["POST"])
 def chat():
-    data = request.get_json(silent=True) or {}
-    message = data.get("message", "").strip()
+    if request.mimetype == "multipart/form-data":
+        data = request.form
+        uploaded = request.files.get("attachment")
+    else:
+        data = request.get_json(silent=True) or {}
+        uploaded = None
+
+    message = (data.get("message") or "").strip()
     chat_id = data.get("conversation_id")
     personality_mode = (data.get("personality_mode") or "cute").strip().lower()
+
+    file_bytes = None
+    file_mime = None
+    text_attachment = None
+    filename = None
+
+    if not uploaded or not uploaded.filename:
+        uploaded = None
+
+    if uploaded and uploaded.filename:
+        filename = secure_filename(uploaded.filename)
+        ext = Path(filename).suffix.lower()
+        file_bytes = uploaded.read(8 * 1024 * 1024 + 1)
+
+        if len(file_bytes) > 8 * 1024 * 1024:
+            return jsonify({"error": "File size must be 8 MB or less."}), 413
+
+        if ext in (".jpg", ".jpeg", ".png", ".webp"):
+            try:
+                image = Image.open(BytesIO(file_bytes))
+                image.verify()
+                image_format = image.format
+                file_mime = {
+                    "JPEG": "image/jpeg",
+                    "PNG": "image/png",
+                    "WEBP": "image/webp"
+                }.get(image_format)
+                if not file_mime:
+                    raise ValueError("Unsupported image format")
+            except Exception:
+                return jsonify({"error": "Invalid or unsupported image file."}), 400
+
+        elif ext == ".pdf":
+            if not file_bytes.startswith(b"%PDF-"):
+                return jsonify({"error": "Invalid PDF file."}), 400
+            file_mime = "application/pdf"
+
+        elif ext == ".txt":
+            try:
+                text_attachment = file_bytes.decode("utf-8-sig")
+            except UnicodeDecodeError:
+                return jsonify({"error": "TXT file must use UTF-8 text encoding."}), 400
+            if len(text_attachment) > 30000:
+                return jsonify({"error": "TXT file is too long. Maximum 30,000 characters."}), 413
+
+        else:
+            return jsonify({"error": "Only JPG, JPEG, PNG, WEBP, PDF and TXT files are supported."}), 400
+
+        if not message:
+            message = "Please analyze the attached file."
+
+    if not message:
+        return jsonify({"error": "Enter a message or select a file."}), 400
 
     mode_instructions = {
         "cute": "Be cheerful, adorable in style, friendly and lightly playful. Use occasional cute emojis.",
@@ -387,9 +782,13 @@ def chat():
             )
             chat_id = cursor.lastrowid
 
+        saved_message = message
+        if filename:
+            saved_message += f"\\n[Attachment: {filename}]"
+
         conn.execute(
             "INSERT INTO chat_messages (role, message, conversation_id) VALUES (?, ?, ?)",
-            ("user", message, chat_id)
+            ("user", saved_message, chat_id)
         )
 
         title = conn.execute(
@@ -409,7 +808,7 @@ def chat():
         "youtube video", "youtube videos"
     )
 
-    if any(word in message.lower() for word in youtube_keywords):
+    if not uploaded and any(word in message.lower() for word in youtube_keywords):
         try:
             from googleapiclient.discovery import build
             from google.oauth2.credentials import Credentials
@@ -505,6 +904,19 @@ def chat():
         {"role": r["role"], "parts": [{"text": r["message"]}]}
         for r in reversed(rows)
     ]
+
+    if file_bytes is not None and contents:
+        if text_attachment is not None:
+            contents[-1]["parts"].append({
+                "text": f"\\nAttached TXT file ({filename}):\\n{text_attachment}"
+            })
+        else:
+            contents[-1]["parts"].append({
+                "inline_data": {
+                    "mime_type": file_mime,
+                    "data": base64.b64encode(file_bytes).decode("ascii")
+                }
+            })
 
     url = (
         "https://generativelanguage.googleapis.com/"

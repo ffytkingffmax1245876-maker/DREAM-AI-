@@ -34,7 +34,7 @@ def start(files_dir):
         os.environ["FLASK_ENV"] = "production"
         os.environ.setdefault(
             "DREAM_RENDER_BASE_URL",
-            "https://dream-ai-1-r9is.onrender.com"
+            "https://dream-ai-difk.onrender.com"
         )
 
         import app as dream_app
