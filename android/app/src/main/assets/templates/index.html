@@ -145,6 +145,40 @@ footer{text-align:center;color:#66839b;padding:20px}
 #dream-avatar-panel.is-collapsed .dream-avatar-body {
   display:none;
 }
+
+/* DREAM LIVE BODY ANIMATION */
+.dream-avatar-image {
+  transform-origin: 50% 90%;
+  animation: dreamIdleBody 4s ease-in-out infinite;
+  will-change: transform;
+}
+
+#dream-avatar-panel.is-speaking .dream-avatar-image {
+  animation: dreamSpeakingBody 0.75s ease-in-out infinite;
+}
+
+#dream-avatar-panel.is-speaking {
+  box-shadow: 0 0 12px #a855ff, 0 0 25px #00d9ff;
+}
+
+@keyframes dreamIdleBody {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  25% { transform: translateY(-2px) rotate(-0.6deg); }
+  75% { transform: translateY(-3px) rotate(0.6deg); }
+}
+
+@keyframes dreamSpeakingBody {
+  0%, 100% { transform: translateY(0) rotate(0deg) scale(1); }
+  25% { transform: translateY(-3px) rotate(-1deg) scale(1.01); }
+  50% { transform: translateY(0) rotate(0.7deg) scale(1); }
+  75% { transform: translateY(-2px) rotate(-0.7deg) scale(1.01); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dream-avatar-image {
+    animation: none !important;
+  }
+}
 </style>
 
 <!-- DREAM_AVATAR_PATCH_END -->
