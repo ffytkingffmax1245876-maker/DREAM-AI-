@@ -668,9 +668,6 @@ def chat():
                 "error": "YouTube search failed. Check connection and account."
             }), 502
 
-    if not API_KEY:
-        return jsonify({"error": "DREAM AI key is not configured."}), 503
-
     with get_db() as conn:
         rows = conn.execute("""
             SELECT role, message FROM chat_messages
