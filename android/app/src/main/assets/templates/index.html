@@ -58,128 +58,243 @@ footer{text-align:center;color:#66839b;padding:20px}
 </style>
 <!-- DREAM_AVATAR_PATCH_START -->
 
+
 <style id="dream-avatar-css">
 #dream-avatar-panel {
   position:fixed;
-  right:10px;
-  bottom:85px;
-  width:145px;
-  height:220px;
-  z-index:50;
-  padding:0;
-  margin:0;
-  border:1px solid #bd65ff;
-  border-radius:18px;
-  background:#100020;
-  color:white;
-  display:block;
-  overflow:hidden;
-  box-shadow:0 4px 18px #0009;
-}
-.dream-avatar-header {
-  position:absolute;
-  top:0;left:0;right:0;
-  z-index:5;
-  padding:7px;
-  background:rgba(15,0,35,.85);
-  display:flex;
-  justify-content:space-between;
-  align-items:center;
-}
-.dream-avatar-body {
-  position:absolute;
-  inset:32px 0 0;
-}
-.dream-stage {
-  position:absolute;
   inset:0;
   width:100%;
   height:100%;
+  height:100dvh;
+  z-index:9999;
+  padding:0;
+  margin:0;
+  border:0;
+  border-radius:0;
+  overflow:hidden;
+  color:white;
+  background:
+    radial-gradient(ellipse at 50% 45%, #52149b 0%, #18052f 48%, #050817 100%);
+  box-shadow:inset 0 0 70px #a020ff55;
+  display:block;
+}
+
+#dream-avatar-panel::before {
+  content:"";
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+  background:
+    linear-gradient(120deg,transparent 40%,#9d4dff12 50%,transparent 60%),
+    radial-gradient(circle at 50% 80%,#00d9ff22,transparent 45%);
+}
+
+.dream-avatar-header {
+  position:absolute;
+  top:env(safe-area-inset-top, 8px);
+  left:0;
+  right:0;
+  height:55px;
+  z-index:10;
   display:flex;
   justify-content:center;
   align-items:center;
-  background:radial-gradient(circle,#451080,#100020 75%);
+  background:linear-gradient(90deg,#18052fdd,#401080dd,#18052fdd);
+  border-bottom:1px solid #a855ff88;
+  color:white;
+  font-size:21px;
+  font-weight:900;
+  letter-spacing:3px;
+  text-shadow:0 0 15px #c084fc;
 }
+
+.dream-avatar-body {
+  position:absolute;
+  inset:55px 0 0;
+}
+
+.dream-stage {
+  position:absolute;
+  inset:12px 65px 100px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  overflow:hidden;
+  background:radial-gradient(ellipse,#6321a455,transparent 70%);
+}
+
+.dream-stage::before {
+  content:"";
+  position:absolute;
+  bottom:5%;
+  width:75%;
+  height:18px;
+  border:2px solid #00dcff;
+  border-radius:50%;
+  box-shadow:0 0 15px #00dfff,0 0 35px #a855ff;
+  animation:dreamPlatform 3s ease-in-out infinite;
+}
+
 .dream-avatar-image {
+  position:relative;
+  z-index:2;
   width:100%;
   height:100%;
   object-fit:contain;
   object-position:center;
-}
-.dream-glow-ring,.dream-face {display:none;}
-.dream-controls {
-  position:absolute;
-  bottom:22px;
-  left:4px;
-  right:4px;
-  z-index:5;
-  display:grid;
-  grid-template-columns:1fr 1fr;
-  gap:4px;
-}
-.dream-btn {
-  padding:6px 3px;
-  font-size:10px;
-  border-radius:9px;
-  color:white;
-  background:#351064;
-  border:1px solid #bd65ff;
-}
-.dream-meta {
-  position:absolute;
-  bottom:3px;
-  left:0;
-  right:0;
-  z-index:5;
-  color:white;
-  text-align:center;
-  font-size:9px;
-}
-#dream-avatar-panel.is-speaking {
-  box-shadow:0 0 18px #b44cff;
-}
-#dream-avatar-panel.is-collapsed {
-  width:115px;
-  height:38px;
-}
-#dream-avatar-panel.is-collapsed .dream-avatar-body {
-  display:none;
-}
-
-/* DREAM LIVE BODY ANIMATION */
-.dream-avatar-image {
-  transform-origin: 50% 90%;
-  animation: dreamIdleBody 4s ease-in-out infinite;
-  will-change: transform;
+  transform-origin:50% 90%;
+  filter:drop-shadow(0 0 12px #a855ff99);
+  animation:dreamIdleBody 4s ease-in-out infinite;
 }
 
 #dream-avatar-panel.is-speaking .dream-avatar-image {
-  animation: dreamSpeakingBody 0.75s ease-in-out infinite;
+  animation:dreamSpeakingBody .75s ease-in-out infinite;
+}
+
+.dream-side {
+  position:absolute;
+  z-index:15;
+  top:25%;
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+}
+
+.dream-side-left {left:7px;}
+.dream-side-right {right:7px;}
+
+.dream-hud-btn {
+  width:62px;
+  min-height:54px;
+  padding:5px 2px;
+  border:1px solid #a855ff;
+  border-radius:13px;
+  background:linear-gradient(145deg,#24104bdf,#090e2bfa);
+  color:white;
+  font-size:10px;
+  font-weight:bold;
+  text-align:center;
+  box-shadow:0 0 9px #9b4dff88,inset 0 0 9px #00dfff22;
+  cursor:pointer;
+}
+
+.dream-hud-btn .dream-icon {
+  display:block;
+  font-size:20px;
+  margin-bottom:3px;
+}
+
+.dream-hud-btn:active {
+  transform:scale(.92);
+  background:#6020a0;
+}
+
+.dream-bottom-controls {
+  position:absolute;
+  bottom:calc(15px + env(safe-area-inset-bottom, 0px));
+  left:0;
+  right:0;
+  z-index:20;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  gap:17px;
+}
+
+.dream-round-btn {
+  width:53px;
+  height:53px;
+  border-radius:50%;
+  border:1px solid #00dfff;
+  color:white;
+  background:#111044ee;
+  font-size:21px;
+  box-shadow:0 0 14px #00cfff99;
+}
+
+.dream-round-btn.dream-stop {
+  border-color:#ff3985;
+  background:#400923;
+  box-shadow:0 0 14px #ff3985;
+}
+
+.dream-personality-shortcut {
+  position:absolute;
+  left:7px;
+  bottom:calc(20px + env(safe-area-inset-bottom, 0px));
+  z-index:20;
+  width:75px;
+  font-size:10px;
+}
+
+.dream-creator-shortcut {
+  position:absolute;
+  right:7px;
+  bottom:calc(20px + env(safe-area-inset-bottom, 0px));
+  z-index:20;
+  width:75px;
+  font-size:10px;
+}
+
+.dream-meta {
+  position:absolute;
+  bottom:78px;
+  width:100%;
+  text-align:center;
+  color:#e9d5ff;
+  font-size:10px;
+  z-index:10;
+  pointer-events:none;
 }
 
 #dream-avatar-panel.is-speaking {
-  box-shadow: 0 0 12px #a855ff, 0 0 25px #00d9ff;
+  box-shadow:inset 0 0 45px #a855ff88;
+}
+
+#dream-avatar-panel.is-collapsed {
+  display:none;
+}
+
+#dream-home-fab {
+  display:none;
+  position:fixed;
+  right:14px;
+  bottom:20px;
+  z-index:10000;
+  padding:12px 17px;
+  border:1px solid #a855ff;
+  border-radius:30px;
+  color:white;
+  background:#241044;
+  box-shadow:0 0 15px #a855ff;
 }
 
 @keyframes dreamIdleBody {
-  0%, 100% { transform: translateY(0) rotate(0deg); }
-  25% { transform: translateY(-2px) rotate(-0.6deg); }
-  75% { transform: translateY(-3px) rotate(0.6deg); }
+  0%,100% {transform:translateY(0) rotate(0deg);}
+  50% {transform:translateY(-5px) rotate(.5deg);}
 }
 
 @keyframes dreamSpeakingBody {
-  0%, 100% { transform: translateY(0) rotate(0deg) scale(1); }
-  25% { transform: translateY(-3px) rotate(-1deg) scale(1.01); }
-  50% { transform: translateY(0) rotate(0.7deg) scale(1); }
-  75% { transform: translateY(-2px) rotate(-0.7deg) scale(1.01); }
+  0%,100% {transform:translateY(0) scale(1);}
+  50% {transform:translateY(-4px) scale(1.01);}
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .dream-avatar-image {
-    animation: none !important;
-  }
+@keyframes dreamPlatform {
+  50% {transform:scaleX(.85);opacity:.6;}
+}
+
+@media(max-width:380px) {
+  .dream-hud-btn {width:53px;min-height:48px;font-size:9px;}
+  .dream-side {gap:8px;}
+  .dream-stage {inset:12px 55px 100px;}
+  .dream-bottom-controls {gap:12px;}
+}
+
+@media(prefers-reduced-motion:reduce) {
+  .dream-avatar-image {animation:none!important;}
 }
 </style>
+
 
 <!-- DREAM_AVATAR_PATCH_END -->
 </head>
@@ -1061,27 +1176,68 @@ style="background:#7857ff;color:white;width:100%;padding:12px;">
 
 
 <!-- DREAM_AVATAR_PATCH_START -->
-<aside id="dream-avatar-panel" aria-label="DREAM LIVE Avatar Control Center">
+
+<aside id="dream-avatar-panel" aria-label="DREAM AI Full Screen Robot Dashboard">
+
   <div class="dream-avatar-header">
-    <div class="dream-avatar-title">
-      <span class="dream-status-dot" id="dream-status-dot"></span>
-      <span>DREAM LIVE</span>
-    </div>
-    <button type="button" class="dream-btn" id="dream-toggle-btn" style="padding:2px 7px;">_</button>
+    💜 DREAM AI
   </div>
+
   <div class="dream-avatar-body">
+
     <div class="dream-stage">
       <img class="dream-avatar-image"
         src="/static/avatar/dream-avatar.png"
-        alt="DREAM AI Full Body Avatar">
+        alt="DREAM AI Avatar">
     </div>
-    <div class="dream-controls">
-      <button type="button" class="dream-btn" id="dream-test-btn">Test Voice</button>
-      <button type="button" class="dream-btn dream-btn-stop" id="dream-stop-btn">Stop TTS</button>
+
+    <div class="dream-side dream-side-left">
+      <button class="dream-hud-btn" onclick="dreamOpenSection('chat')">
+        <span class="dream-icon">💬</span>AI Chat
+      </button>
+      <button class="dream-hud-btn" onclick="dreamOpenSection('history')">
+        <span class="dream-icon">◷</span>History
+      </button>
+      <button class="dream-hud-btn" onclick="dreamOpenSection('memory')">
+        <span class="dream-icon">🧠</span>Memory
+      </button>
     </div>
-    <div class="dream-meta" id="dream-avatar-state">State: idle</div>
+
+    <div class="dream-side dream-side-right">
+      <button class="dream-hud-btn" onclick="dreamOpenSection('vision')">
+        <span class="dream-icon">👁</span>Vision AI
+      </button>
+      <button class="dream-hud-btn" onclick="dreamOpenSection('generator')">
+        <span class="dream-icon">🎨</span>Generator
+      </button>
+      <button class="dream-hud-btn" onclick="dreamOpenSection('gallery')">
+        <span class="dream-icon">🖼</span>Gallery
+      </button>
+    </div>
+
+    <button class="dream-hud-btn dream-personality-shortcut"
+      onclick="dreamOpenSection('personality')">
+      ⭐ Personality
+    </button>
+
+    <button class="dream-hud-btn dream-creator-shortcut"
+      onclick="window.location.href='/creator-studio'">
+      🎬 Creator
+    </button>
+
+    <div class="dream-bottom-controls">
+      <button class="dream-round-btn" onclick="startDreamMic()">🎙</button>
+      <button class="dream-round-btn" id="dream-test-btn">▶</button>
+      <button class="dream-round-btn dream-stop" id="dream-stop-btn">■</button>
+    </div>
+
+    <div class="dream-meta" id="dream-avatar-state">DREAM SYSTEM · ONLINE</div>
+
   </div>
 </aside>
+
+<button id="dream-home-fab" onclick="dreamReturnHome()">💜 DREAM HOME</button>
+
 
 <script id="dream-avatar-sync">
 (function () {
@@ -1154,5 +1310,59 @@ style="background:#7857ff;color:white;width:100%;padding:12px;">
 })();
 </script>
 <!-- DREAM_AVATAR_PATCH_END -->
+
+<script id="dream-fullscreen-navigation">
+(function(){
+  const panel = document.getElementById('dream-avatar-panel');
+  const fab = document.getElementById('dream-home-fab');
+
+  window.dreamReturnHome = function(){
+    panel.style.display = 'block';
+    panel.classList.remove('is-collapsed');
+    fab.style.display = 'none';
+  };
+
+  window.dreamOpenSection = function(section){
+    const targets = {
+      chat: 'message',
+      history: 'history',
+      memory: 'memoryPanel',
+      vision: 'visionInput',
+      generator: 'generationPrompt',
+      gallery: 'dreamImageHistory',
+      personality: 'dreamPersonalityPanel'
+    };
+
+    const id = targets[section];
+    const el = document.getElementById(id);
+
+    if(!el) {
+      alert('DREAM section not found: ' + section);
+      return;
+    }
+
+    panel.style.display = 'none';
+    fab.style.display = 'block';
+
+    if(section === 'history' && typeof window.toggleHistory === 'function') {
+      window.toggleHistory();
+    }
+
+    if(section === 'memory' && typeof window.toggleMemoryManager === 'function') {
+      window.toggleMemoryManager();
+    }
+
+    if(section === 'chat' && typeof window.newChat === 'function') {
+      window.newChat();
+    }
+
+    setTimeout(function(){
+      el.scrollIntoView({behavior:'smooth',block:'center'});
+      if(section === 'chat') el.focus();
+    },100);
+  };
+})();
+</script>
+
 </body>
 </html>
